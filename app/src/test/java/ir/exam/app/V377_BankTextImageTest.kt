@@ -131,6 +131,6 @@ class V377_BankTextImageTest {
         assertTrue("علوم و معارف اسلامی" in m)
         assertTrue("fun tracksFor(grade: Int)" in m)
         val vm = src(viewModel)
-        assertTrue("sameTrack(r.track, referenceTrack)" in vm)
+        assertTrue("rowMatchesTrack(r, referenceTrack)" in vm)
     }
 }

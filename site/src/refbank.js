@@ -35,6 +35,21 @@
     if (!wanted) return true;
     return trackKey(rowTrack) === trackKey(wanted);
   }
+  /* Physics G10 only: no duplicate catalog rows, legacy rows unchanged. */
+  function rowTracks(row) {
+    var wanted = ['ریاضی فیزیک', 'علوم تجربی'];
+    var eligible = Array.isArray(row.eligible_tracks) ? row.eligible_tracks.map(trackKey) : [];
+    if (row.grade === 10 && String(row.subject || '').trim() === 'فیزیک (1)' &&
+        row.shared_bank === 'physics-g10-28c2bddb7c62d676' && !String(row.track || '').trim() &&
+        eligible.length === 2 && wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
+    return [trackKey(row.track)];
+  }
+  function rowMatchesTrack(row, wanted) {
+    if (!wanted) return true;
+    return rowTracks(row).some(function (t) { return sameTrack(t, wanted); });
+  }
   var TYPES = ['تستی', 'تشریحی', 'جای خالی', 'صحیح/غلط', 'دسته‌بندی', 'مرتب‌سازی', 'کوتاه‌پاسخ'];
   var PRIMARY = ['فارسی', 'ریاضی', 'علوم تجربی', 'قرآن و تعلیمات اسلامی', 'مطالعات اجتماعی', 'هنر', 'تربیت بدنی'];
   var MIDDLE = ['فارسی', 'ریاضی', 'علوم تجربی', 'عربی', 'انگلیسی', 'مطالعات اجتماعی', 'قرآن و تعلیمات اسلامی', 'کامپیوتر', 'هنر', 'تربیت بدنی'];
@@ -46,7 +61,7 @@
     'هنرستان': ['فنی و حرفهای', 'کاردانش', 'ریاضی', 'فارسی', 'دین و زندگی']
   };
   var ALL_HIGH = []; Object.keys(HIGH).forEach(function (k) { HIGH[k].forEach(function (x) { if (ALL_HIGH.indexOf(x) < 0) ALL_HIGH.push(x); }); }); ALL_HIGH.sort();
-  var SHARD_VERSION = 'v3710';
+  var SHARD_VERSION = 'physics-g10-shared-v1';
   var cache = {catalog: {}, questions: {}, catalogAll: null};
   /* V370 — کارایی: شارد صفحه‌ای + کش محلی (IndexedDB) + تازه‌آوری پس‌زمینه. */
   var PAGED_VERSION = 'v3701';
@@ -637,7 +652,7 @@
       if (!st.grade) return [];
       var g = Number(st.grade);
       return uniq(st.rows.filter(function (r) {
-        return Number(r.grade) === g && sameTrack(r.track, st.track);
+        return Number(r.grade) === g && rowMatchesTrack(r, st.track);
       }), 'subject');
     }
     function trackOptions() {
@@ -645,15 +660,16 @@
       var out = [];
       st.rows.forEach(function (r) {
         if (Number(r.grade) !== g) return;
-        var t = trackKey(r.track);
-        if (t && !seen[t]) { seen[t] = true; out.push(t); }
+        rowTracks(r).forEach(function (t) {
+          if (t && !seen[t]) { seen[t] = true; out.push(t); }
+        });
       });
       return out.sort(function (a, b) { return a.localeCompare(b, 'fa'); });
     }
     function chapterOptions() {
       if (!st.subject) return [];
       return uniq(st.rows.filter(function (r) {
-        return sameTrack(r.track, st.track) && String(r.subject || '').trim() === st.subject;
+        return rowMatchesTrack(r, st.track) && String(r.subject || '').trim() === st.subject;
       }), 'chapter');
     }
     function typeOptions() {
@@ -739,7 +755,7 @@
     function filtered() {
       var s = String(st.query || '').toLowerCase();
       return st.rows.filter(function (r) {
-        if (!sameTrack(r.track, st.track)) return false;
+        if (!rowMatchesTrack(r, st.track)) return false;
         if (st.subject && String(r.subject || '').trim() !== st.subject) return false;
         if (st.chapter && String(r.chapter || '').trim() !== st.chapter) return false;
         if (st.type && r.type_fa !== st.type) return false;

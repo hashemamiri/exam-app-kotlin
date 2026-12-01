@@ -73,7 +73,7 @@ data class QuestionBankUiState(
     val referenceFiltered: List<ReferenceBankRow>
         get() = referenceRows.filter { r ->
             (referenceGrade == 0 || r.grade == referenceGrade) &&
-                ReferenceBankContract.sameTrack(r.track, referenceTrack) &&
+                ReferenceBankContract.rowMatchesTrack(r, referenceTrack) &&
                 (referenceSubject.isBlank() || r.subject.trim() == referenceSubject) &&
                 (referenceChapter.isBlank() || r.chapter.trim() == referenceChapter) &&
                 (referenceType.isBlank() || r.typeFa == referenceType) &&
@@ -102,7 +102,7 @@ data class QuestionBankUiState(
     val referenceTrackOptions: List<String>
         get() = if (!referenceTracksVisible) emptyList() else referenceRows
             .asSequence().filter { it.grade == referenceGrade }
-            .map { ReferenceBankContract.trackKey(it.track) }.filter { it.isNotBlank() }
+            .flatMap { ReferenceBankContract.rowTracks(it).asSequence() }.filter { it.isNotBlank() }
             .distinct().sorted().toList()
 
     /** فقط نام درس‌های موجود در دادهٔ همان پایه و رشته. */
@@ -110,7 +110,7 @@ data class QuestionBankUiState(
         get() {
             if (referenceGrade == 0) return emptyList()
             return referenceRows
-                .filter { it.grade == referenceGrade && ReferenceBankContract.sameTrack(it.track, referenceTrack) }
+                .filter { it.grade == referenceGrade && ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .map { it.subject.trim() }.filter { it.isNotBlank() }.distinct().sorted()
         }
 
@@ -119,7 +119,7 @@ data class QuestionBankUiState(
         get() {
             if (referenceSubject.isBlank()) return emptyList()
             return referenceRows
-                .filter { ReferenceBankContract.sameTrack(it.track, referenceTrack) }
+                .filter { ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .filter { it.subject.trim() == referenceSubject }
                 .map { it.chapter.trim() }.filter { it.isNotBlank() }.distinct().sorted()
         }

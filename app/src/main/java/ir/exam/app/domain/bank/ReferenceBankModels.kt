@@ -23,7 +23,7 @@ object ReferenceBankContract {
     const val PAGE_SIZE = 25
 
     /** V360.9 — کلید نسخهٔ شارد؛ کش لبه و مرورگر را دور میزند. */
-    const val SHARD_VERSION = "v3710"
+    const val SHARD_VERSION = "physics-g10-shared-v1"
 
     /** نشانی شارد تازه، بدون کش کهنه. */
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION
@@ -89,6 +89,22 @@ object ReferenceBankContract {
 
     fun sameTrack(rowTrack: String, wanted: String): Boolean =
         wanted.isBlank() || trackKey(rowTrack) == trackKey(wanted)
+
+    // Physics G10 only: explicit shared-bank marker + both approved track names.
+    // Unmarked legacy rows retain the exact old matching behaviour.
+    private const val PHYSICS_SHARED_BANK = "physics-g10-28c2bddb7c62d676"
+    private val PHYSICS_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
+
+    fun rowTracks(row: ReferenceBankRow): List<String> {
+        val eligible = row.eligibleTracks.map(::trackKey)
+        return if (row.grade == 10 && row.subject.trim() == "فیزیک (1)" &&
+            row.sharedBank == PHYSICS_SHARED_BANK && row.track.isBlank() &&
+            eligible.size == 2 && eligible.toSet() == PHYSICS_SHARED_TRACKS
+        ) eligible else listOf(trackKey(row.track))
+    }
+
+    fun rowMatchesTrack(row: ReferenceBankRow, wanted: String): Boolean =
+        wanted.isBlank() || rowTracks(row).any { sameTrack(it, wanted) }
 
     /**
      * V377 — شمار تصویرهای «صورت سؤال» در یک سطر فهرست.
@@ -335,7 +351,9 @@ data class ReferenceBankRow(
     val text: String = "",
     @SerialName("has_image") val hasImage: Boolean = false,
     @SerialName("image_count") val imageCount: Int = 0,
-    @SerialName("image_urls") val imageUrls: List<String> = emptyList()
+    @SerialName("image_urls") val imageUrls: List<String> = emptyList(),
+    @SerialName("eligible_tracks") val eligibleTracks: List<String> = emptyList(),
+    @SerialName("shared_bank") val sharedBank: String = ""
 ) {
     /**
      * V377 — تصویرهای «صورت سؤال».

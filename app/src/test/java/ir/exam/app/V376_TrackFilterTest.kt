@@ -79,7 +79,7 @@ class V376_TrackFilterTest {
         assertTrue("اپ: مسیر تکه", "catalogShardPath" in src(models))
         assertTrue("اپ: سقف تکه‌ها", "CATALOG_MAX_PARTS = 32" in repoText)
         assertTrue("اپ: فیلتر رشته روی سطرهای کامل اعمال می‌شود",
-            "ReferenceBankContract.sameTrack" in src(viewModel))
+            "ReferenceBankContract.rowMatchesTrack" in src(viewModel))
     }
 
     @Test

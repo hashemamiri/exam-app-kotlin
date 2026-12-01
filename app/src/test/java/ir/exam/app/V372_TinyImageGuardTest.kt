@@ -64,8 +64,8 @@ class V372_TinyImageGuardTest {
     @Test
     fun `shard cache key was bumped`() {
         val models = src("app/src/main/java/ir/exam/app/domain/bank/ReferenceBankModels.kt")
-        assertTrue("کلید تازه در اپ", "v3710" in models)
-        assertTrue("کلید تازه در سایت", "v3710" in site)
+        assertTrue("کلید تازه در اپ", "physics-g10-shared-v1" in models)
+        assertTrue("کلید تازه در سایت", "physics-g10-shared-v1" in site)
         assertFalse("کلید کهنه نماند", "v3630" in site || "v3630" in models)
     }
 }
