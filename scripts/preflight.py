@@ -20,6 +20,7 @@ def step(name, cmd, **kw):
     return r
 
 new_tests = sys.argv[1:]
+step('release_header_contract', [sys.executable, 'scripts/check_v381_2_release_header.py'])
 step('reference_bank_cache_contract', [sys.executable, 'scripts/test_v381_1_cache_contract.py'])
 step('pins (all)', ['python3', 'scripts/check_test_pins.py'])
 if new_tests:
