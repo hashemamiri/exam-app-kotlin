@@ -10,7 +10,7 @@
   ۱) اپ: ReferenceBankMedia.displayText + استفاده‌اش در مپر؛
   ۲) سایت: draft از `p.text || plain(p.q_html)` می‌خواند؛
   ۳) ابزار ترمیم شارد (scripts/repair_reference_bank_text.py) سر جایش است
-     و کلید نسخهٔ شارد بالا رفته (v3710) تا catalog کهنه از کش نیاید.
+     و کلید نسخهٔ شارد در اپ و سایت همسان است تا catalog کهنه از کش نیاید.
 
 اجرا:  python3 scripts/check_reference_bank_text.py
 """
@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import pathlib
 import sys
+
+from reference_bank_cache_contract import shared_version
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODELS = ROOT / "app/src/main/java/ir/exam/app/domain/bank/ReferenceBankModels.kt"
@@ -68,8 +70,12 @@ def main() -> int:
     ok("سایت متن را از q_html می‌گیرد", "p.text || plainQuestion(p.q_html || '')" in site)
     ok("سایت نیم‌فاصله را نمی‌شکند", "function plainQuestion(html)" in site)
     ok("فهرست سایت برای سطر بی‌متن راهنما می‌دهد", "در فهرست این پایه نیست" in site)
-    ok("سایت کلید نسخهٔ تازه دارد", "SHARD_VERSION = 'v3710'" in site)
-    ok("اپ کلید نسخهٔ تازه دارد", 'SHARD_VERSION = "v3710"' in models)
+    try:
+        cache_version = shared_version(models, site)
+    except ValueError:
+        cache_version = None
+    ok("اپ کلید نسخه دارد و با سایت همسان است", cache_version is not None)
+    ok("سایت کلید نسخهٔ معتبر و همسان با اپ دارد", cache_version is not None)
     ok("نشانی‌ها نسخه‌دار می‌مانند", "ReferenceBankContract.shardUrl(path)" in
        read(ROOT / "app/src/main/java/ir/exam/app/data/repository/ReferenceBankRepository.kt"))
 

@@ -20,6 +20,12 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import mock_supabase_server as mss  # noqa: E402
 import web_ui_e2e as e2e  # noqa: E402
+from reference_bank_cache_contract import shared_version, request_has_version
+
+CACHE_VERSION = shared_version(
+    (ROOT.parent / "app/src/main/java/ir/exam/app/domain/bank/ReferenceBankModels.kt").read_text(encoding="utf-8"),
+    (ROOT.parent / "site/src/refbank.js").read_text(encoding="utf-8"),
+)
 
 BASE = "https://azmoon-media.s3.ir-thr-at1.arvanstorage.ir/reference-bank"
 Q_IMG = BASE + "/images/q.webp"
@@ -139,7 +145,7 @@ def main():
                 shard = [c for c in calls if "/reference-bank/" in c[0]]
                 ok("شاردی خوانده شد", len(shard) > 0, shard[:3])
                 ok("همهٔ درخواستها نسخهداراند",
-                   bool(shard) and all("?v=v3710" in c[0] for c in shard), shard[:3])
+                   bool(shard) and all(request_has_version(c[0], CACHE_VERSION) for c in shard), shard[:3])
                 ok("هیچ درخواستی force-cache ندارد",
                    all(c[1] != "force-cache" for c in shard), shard[:3])
                 ok("درخواستها بدون کشاند",
