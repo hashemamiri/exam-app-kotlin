@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import ir.exam.app.data.repository.SupabaseExamBuilderRepository
 import ir.exam.app.data.repository.ReferenceBankRepository
 import ir.exam.app.domain.bank.BankPicker
+import ir.exam.app.domain.bank.ReferenceBankSelectionPolicy
 import ir.exam.app.domain.bank.ReferenceBankContract
 import ir.exam.app.domain.bank.ReferenceBankQuestion
 import ir.exam.app.domain.bank.ReferenceBankMedia
@@ -68,7 +69,8 @@ data class QuestionBankUiState(
     /** پالایش محلی؛ پس از تأیید فیلتر، محتوای شارد پایه خودکار بارگیری می‌شود. */
     val referenceFiltered: List<ReferenceBankRow>
         get() = referenceRows.filter { r ->
-            (referenceGrade == 0 || r.grade == referenceGrade) &&
+            ReferenceBankSelectionPolicy.isSelectable(r.id, r.grade, referenceGrade) &&
+                (referenceGrade == 0 || r.grade == referenceGrade) &&
                 (referenceTrack.isBlank() || r.track == referenceTrack) &&
                 (referenceSubject.isBlank() || r.subject == referenceSubject) &&
                 (referenceChapter.isBlank() || r.chapter == referenceChapter) &&
@@ -97,7 +99,7 @@ data class QuestionBankUiState(
     val referenceSubjectOptions: List<String>
         get() {
             if (referenceGrade == 0) return emptyList()
-            val fromRows = referenceRows
+            val fromRows = referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
                 .filter { referenceTrack.isBlank() || it.track == referenceTrack }
                 .map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
             return fromRows.ifEmpty { ReferenceBankContract.subjectsFor(referenceGrade, referenceTrack) }
@@ -107,7 +109,7 @@ data class QuestionBankUiState(
     val referenceChapterOptions: List<String>
         get() {
             if (referenceSubject.isBlank()) return emptyList()
-            return referenceRows
+            return referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
                 .filter { referenceTrack.isBlank() || it.track == referenceTrack }
                 .filter { it.subject == referenceSubject }
                 .map { it.chapter }.filter { it.isNotBlank() }.distinct().sorted()
@@ -117,12 +119,14 @@ data class QuestionBankUiState(
     val referenceTypeOptions: List<String>
         get() {
             val base = listOf("تستی", "تشریحی", "جایخالی", "صحیح/غلط", "دستهبندی", "مرتبسازی", "کوتاهپاسخ")
-            val fromRows = referenceRows.map { it.typeFa }.filter { it.isNotBlank() }
+            val fromRows = referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }.map { it.typeFa }.filter { it.isNotBlank() }
             return (base + fromRows).distinct().sorted()
         }
 
     val referencePickedCount: Int
-        get() = referencePicked.size
+        get() = referencePicked.count { id ->
+            ReferenceBankSelectionPolicy.isSelectable(id, referenceRows.firstOrNull { it.id == id }?.grade ?: 0, referenceGrade)
+        }
 
     /** V358 — همان منطق سایت؛ انتخاب یک فصل، زیرمجموعه‌هایش را هم می‌گیرد. */
     val visibleQuestions: List<BankQuestionOption>
@@ -366,6 +370,9 @@ class QuestionBankViewModel(
     }
 
     fun toggleReferencePick(id: Long) = _state.update { st ->
+        if (!ReferenceBankSelectionPolicy.isSelectable(id, st.referenceRows.firstOrNull { it.id == id }?.grade ?: 0, st.referenceGrade)) {
+            return@update st.copy(referencePicked = st.referencePicked - id)
+        }
         val next = if (id in st.referencePicked) st.referencePicked - id else st.referencePicked + id
         st.copy(referencePicked = next)
     }
@@ -429,8 +436,12 @@ class QuestionBankViewModel(
     }
 
     fun previewReference(row: ReferenceBankRow) = viewModelScope.launch {
+        if (!ReferenceBankSelectionPolicy.isSelectable(row.id, row.grade, _state.value.referenceGrade)) {
+            _state.update { it.copy(referencePreview = null, referenceError = "این سؤال قرنطینه است و قابل انتخاب نیست.") }
+            return@launch
+        }
         runCatching { referenceQuestion(rowGrade(row), row.id) }
-            .onSuccess { q -> _state.update { it.copy(referencePreview = q, referenceError = if (q == null) "محتوای این سؤال یافت نشد." else null) } }
+            .onSuccess { q -> _state.update { it.copy(referencePreview = q?.takeIf { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, rowGrade(row)) }, referenceError = if (q == null || !ReferenceBankSelectionPolicy.isSelectable(q.id, q.grade, rowGrade(row))) "محتوای این سؤال یافت نشد." else null) } }
             .onFailure { e -> _state.update { it.copy(referenceError = safeBankError(e)) } }
     }
 
@@ -438,9 +449,13 @@ class QuestionBankViewModel(
 
     /** افزودن یک سؤال؛ پاسخ فقط با انتخاب کاربر و فقط در بخش پاسخ. */
     fun addReference(row: ReferenceBankRow, onAdd: (List<BankQuestionOption>) -> Unit, onDone: () -> Unit = {}) = viewModelScope.launch {
+        if (!ReferenceBankSelectionPolicy.isSelectable(row.id, row.grade, _state.value.referenceGrade)) {
+            _state.update { it.copy(referencePreview = null, referenceError = "این سؤال قرنطینه است و قابل انتخاب نیست.") }
+            return@launch
+        }
         runCatching { referenceQuestion(rowGrade(row), row.id) }
             .onSuccess { q ->
-                if (q == null) _state.update { it.copy(referenceError = "محتوای این سؤال یافت نشد.") }
+                if (q == null || !ReferenceBankSelectionPolicy.isSelectable(q.id, q.grade, rowGrade(row))) _state.update { it.copy(referenceError = "محتوای این سؤال قابل انتخاب نیست.") }
                 else { onAdd(listOf(q.toBankQuestionOption(referenceAnswerIncluded(row.id)))); onDone() }
             }
             .onFailure { e -> _state.update { it.copy(referenceError = safeBankError(e)) } }
@@ -458,7 +473,12 @@ class QuestionBankViewModel(
         picked.groupBy { rowGrade(it) }.forEach { (grade, rows) ->
             runCatching { referenceQuestionCache[grade] ?: referenceRepository.questions(grade).also { referenceQuestionCache[grade] = it } }
                 .onSuccess { all ->
-                    rows.forEach { row -> all[row.id.toString()]?.let { items += it.toBankQuestionOption(referenceAnswerIncluded(row.id)) } }
+                    rows.forEach { row -> all[row.id.toString()]?.let { q ->
+                    if (ReferenceBankSelectionPolicy.isSelectable(row.id, row.grade, grade) &&
+                        ReferenceBankSelectionPolicy.isSelectable(q.id, q.grade, grade)) {
+                        items += q.toBankQuestionOption(referenceAnswerIncluded(row.id))
+                    }
+                } }
                 }
         }
         _state.update {
