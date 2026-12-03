@@ -26,7 +26,10 @@ object ReferenceBankContract {
     const val SHARD_VERSION = "physics-g10-shared-v1"
 
     /** نشانی شارد تازه، بدون کش کهنه. */
-    fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION
+    private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
+    fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
+        if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
+            "&r=" + G10_LANGUAGE_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -79,7 +82,8 @@ object ReferenceBankContract {
     private val TRACK_ALIASES = mapOf(
         "معارف" to "علوم و معارف اسلامی",
         "علوم و معارف" to "علوم و معارف اسلامی",
-        "ادبیات و علوم انسانی" to "انسانی"
+        "ادبیات و علوم انسانی" to "انسانی",
+        "علوم انسانی" to "انسانی"
     )
 
     fun trackKey(track: String): String {
@@ -95,11 +99,21 @@ object ReferenceBankContract {
     private const val PHYSICS_SHARED_BANK = "physics-g10-28c2bddb7c62d676"
     private val PHYSICS_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
 
+    // Explicit subject + release marker + exact four memberships; no legacy broadening.
+    private val LANGUAGE_SHARED_BANKS = mapOf(
+        "فارسی (1)" to "persian-g10-6aa123f7d2a886de",
+        "انگلیسی (1)" to "english-g10-6aa123f7d2a886de"
+    )
+    private val LANGUAGE_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی")
+
     fun rowTracks(row: ReferenceBankRow): List<String> {
         val eligible = row.eligibleTracks.map(::trackKey)
         return if (row.grade == 10 && row.subject.trim() == "فیزیک (1)" &&
             row.sharedBank == PHYSICS_SHARED_BANK && row.track.isBlank() &&
             eligible.size == 2 && eligible.toSet() == PHYSICS_SHARED_TRACKS
+        ) eligible else if (row.grade == 10 && row.track.isBlank() &&
+            LANGUAGE_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
+            eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS
         ) eligible else listOf(trackKey(row.track))
     }
 

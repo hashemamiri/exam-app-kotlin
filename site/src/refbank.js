@@ -25,7 +25,8 @@
   var TRACK_ALIASES = {
     'معارف': 'علوم و معارف اسلامی',
     'علوم و معارف': 'علوم و معارف اسلامی',
-    'ادبیات و علوم انسانی': 'انسانی'
+    'ادبیات و علوم انسانی': 'انسانی',
+    'علوم انسانی': 'انسانی'
   };
   function trackKey(v) {
     v = String(v == null ? '' : v).replace(/‌/g, '').trim();
@@ -42,6 +43,18 @@
     if (row.grade === 10 && String(row.subject || '').trim() === 'فیزیک (1)' &&
         row.shared_bank === 'physics-g10-28c2bddb7c62d676' && !String(row.track || '').trim() &&
         eligible.length === 2 && wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
+    // Only the two approved G10 language banks may be shared across four tracks.
+    var languageBanks = {
+      'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
+      'انگلیسی (1)': 'english-g10-6aa123f7d2a886de'
+    };
+    var languageTracks = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
+    var languageBank = languageBanks[String(row.subject || '').trim()];
+    if (row.grade === 10 && languageBank && row.shared_bank === languageBank &&
+        !String(row.track || '').trim() && eligible.length === 4 &&
+        languageTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
     return [trackKey(row.track)];
@@ -275,7 +288,13 @@
     });
   }
 
-  function url(path) { return BASE + '/' + path + '?v=' + SHARD_VERSION; }
+  // Refresh G10 bank data only; keep other grades and saved exams untouched.
+  var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
+  function shardCacheKey(path) {
+    return path + '?v=' + SHARD_VERSION +
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&r=' + G10_LANGUAGE_REVISION : '');
+  }
+  function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
      کنار گذاشته می‌شود و برنامه مثل پیش کار می‌کند. */
   function idbOpen() {
@@ -323,7 +342,7 @@
     });
   }
   function getJSON(path) {
-    var key = path + '?v=' + SHARD_VERSION;
+    var key = shardCacheKey(path);
     return idbGet(key).then(function (hit) {
       if (hit && hit.body && (Date.now() - Number(hit.t || 0)) < IDB_TTL) {
         var parsed = null;

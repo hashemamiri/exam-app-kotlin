@@ -145,6 +145,16 @@ def main() -> int:
                 n = validate_shard(f)[0]
                 ok("نمونهٔ " + name + " درست تشخیص داده شد", (n == 0) == expect_ok, n)
 
+    # Metadata-only language sharing regression; run under existing web and app CI.
+    try:
+        shared_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_g10_language_tracks.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("G10 language banks: four tracks, one row and legacy isolation", shared_test.returncode == 0,
+           (shared_test.stdout + shared_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("language sharing regression runner available", False, type(exc).__name__)
+
     # Web-only answer rendering guard; exercised by existing site CI without workflow edits.
     try:
         answer_test = subprocess.run(
