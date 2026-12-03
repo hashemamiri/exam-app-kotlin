@@ -50,6 +50,16 @@
     if (!wanted) return true;
     return rowTracks(row).some(function (t) { return sameTrack(t, wanted); });
   }
+  /* V382: selection-only quarantine; no raw record, cache entry or exam deletion. */
+  var SELECTION_POLICY_VERSION = 'biology-g10-quarantine-v1';
+  function referenceSelectable(row, contextGrade) {
+    if (!row) return false;
+    if (Number(row.id) !== 2420582) return true;
+    var g = Number(row.grade), c = Number(contextGrade);
+    if (g === 10 || c === 10) return false;
+    return (g >= 1 && g <= 12 && Math.floor(g) === g) ||
+      (c >= 1 && c <= 12 && Math.floor(c) === c);
+  }
   var TYPES = ['تستی', 'تشریحی', 'جای خالی', 'صحیح/غلط', 'دسته‌بندی', 'مرتب‌سازی', 'کوتاه‌پاسخ'];
   var PRIMARY = ['فارسی', 'ریاضی', 'علوم تجربی', 'قرآن و تعلیمات اسلامی', 'مطالعات اجتماعی', 'هنر', 'تربیت بدنی'];
   var MIDDLE = ['فارسی', 'ریاضی', 'علوم تجربی', 'عربی', 'انگلیسی', 'مطالعات اجتماعی', 'قرآن و تعلیمات اسلامی', 'کامپیوتر', 'هنر', 'تربیت بدنی'];
@@ -544,6 +554,7 @@
       .replace(/[\u200c\u00a0]/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function draft(p, includeAnswer) {
+    if (!referenceSelectable(p)) throw new Error('REFERENCE_QUESTION_QUARANTINED');
     var inc = includeAnswer !== false, sp = splitImages(p);
     /* V361 — حتی اگر شارد خام مستقیم رسید، فرمولها به توکن ویرایشگر بروند. */
     /* V363 — اول text (متن آمادهٔ سازنده)، بعد q_html؛ قبلاً برعکس بود و نیم‌فاصله می‌شکست. */
@@ -652,6 +663,7 @@
       if (!st.grade) return [];
       var g = Number(st.grade);
       return uniq(st.rows.filter(function (r) {
+        if (!referenceSelectable(r, st.grade)) return false;
         return Number(r.grade) === g && rowMatchesTrack(r, st.track);
       }), 'subject');
     }
@@ -659,7 +671,7 @@
       var g = Number(st.grade), seen = {};
       var out = [];
       st.rows.forEach(function (r) {
-        if (Number(r.grade) !== g) return;
+        if (Number(r.grade) !== g || !referenceSelectable(r, st.grade)) return;
         rowTracks(r).forEach(function (t) {
           if (t && !seen[t]) { seen[t] = true; out.push(t); }
         });
@@ -669,12 +681,13 @@
     function chapterOptions() {
       if (!st.subject) return [];
       return uniq(st.rows.filter(function (r) {
+        if (!referenceSelectable(r, st.grade)) return false;
         return rowMatchesTrack(r, st.track) && String(r.subject || '').trim() === st.subject;
       }), 'chapter');
     }
     function typeOptions() {
       var out = TYPES.slice();
-      uniq(st.rows, 'type_fa').forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
+      uniq(st.rows.filter(function (r) { return referenceSelectable(r, st.grade); }), 'type_fa').forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
       return out.sort(function (a, b) { return a.localeCompare(b, 'fa'); });
     }
 
@@ -755,6 +768,7 @@
     function filtered() {
       var s = String(st.query || '').toLowerCase();
       return st.rows.filter(function (r) {
+        if (!referenceSelectable(r, st.grade)) return false;
         if (!rowMatchesTrack(r, st.track)) return false;
         if (st.subject && String(r.subject || '').trim() !== st.subject) return false;
         if (st.chapter && String(r.chapter || '').trim() !== st.chapter) return false;
@@ -820,12 +834,13 @@
     }
 
     function addRows(rows) {
+      rows = rows.filter(function (r) { return referenceSelectable(r, st.grade); });
       if (!rows.length) { toast('سؤالی انتخاب نشده است.', 'err'); return; }
       var groups = {};
       rows.forEach(function (r) { var g = rowGrade(r); (groups[g] = groups[g] || []).push(r); });
       var tasks = Object.keys(groups).map(function (g) {
         return questionsFor(Number(g), groups[g].map(function (r) { return r.id; })).then(function (all) {
-          return groups[g].map(function (r) { return all[String(r.id)] ? draft(all[String(r.id)], answerOn(r)) : null; }).filter(Boolean);
+          return groups[g].map(function (r) { return all[String(r.id)] && referenceSelectable(r, Number(g)) && referenceSelectable(all[String(r.id)], Number(g)) ? draft(all[String(r.id)], answerOn(r)) : null; }).filter(Boolean);
         }).catch(function () { return []; });
       });
       Promise.all(tasks).then(function (groupsOut) {
@@ -839,9 +854,10 @@
     }
 
     function preview(r) {
+      if (!referenceSelectable(r, st.grade)) { toast('این سؤال قرنطینه است و قابل انتخاب نیست.', 'err'); return; }
       questionsFor(rowGrade(r), [r.id]).then(function (all) {
         var p = all[String(r.id)];
-        if (!p) { toast('محتوای این سؤال یافت نشد.', 'err'); return; }
+        if (!p || !referenceSelectable(p, rowGrade(r))) { toast('محتوای این سؤال قابل انتخاب نیست.', 'err'); return; }
         var pbg = el('div', {class: 'modal-bg'});
         var pc = el('div', {class: 'modal wide refbank-preview math-rich'});
         mathCssOn();
@@ -977,6 +993,6 @@
     load();
   }
 
-  root.RefBank = {build: 'V367.1', open: open, base: BASE, catalog: catalog, questions: questions, draft: draft,
+  root.RefBank = {selectionPolicyVersion: SELECTION_POLICY_VERSION, isSelectable: referenceSelectable, build: 'V367.1', open: open, base: BASE, catalog: catalog, questions: questions, draft: draft,
     mathJaxToTokens: mathJaxToTokens, questionsFor: questionsFor, _planParts: planParts};
 })(window);
