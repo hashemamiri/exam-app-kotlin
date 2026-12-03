@@ -18,6 +18,7 @@ import json
 import pathlib
 import re
 import sys
+import subprocess
 import tempfile
 
 from reference_bank_cache_contract import shared_version
@@ -143,6 +144,16 @@ def main() -> int:
                 f.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                 n = validate_shard(f)[0]
                 ok("نمونهٔ " + name + " درست تشخیص داده شد", (n == 0) == expect_ok, n)
+
+    # Web-only answer rendering guard; exercised by existing site CI without workflow edits.
+    try:
+        answer_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_reference_bank_answer_images.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("answer images: bank, preview and unchanged exam transfer", answer_test.returncode == 0,
+           (answer_test.stdout + answer_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("answer image regression runner available", False, type(exc).__name__)
 
     print()
     if fails:

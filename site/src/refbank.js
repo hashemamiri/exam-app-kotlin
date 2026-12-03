@@ -907,7 +907,7 @@
       if (p.answer_html) { fillHtml(av, p.answer_html); }
       else richInto(av, p.answer_text);
       ans.appendChild(av);
-      splitImages(p).answer.forEach(function (u) { ans.appendChild(el('img', {src: u, alt: 'تصویر پاسخ', loading: 'lazy'})); });
+      /* Inline answer images are already rendered by fillHtml; do not append them again. */
       parent.appendChild(ans);
     }
 
