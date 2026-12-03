@@ -71,7 +71,7 @@ data class QuestionBankUiState(
         get() = referenceRows.filter { r ->
             ReferenceBankSelectionPolicy.isSelectable(r.id, r.grade, referenceGrade) &&
                 (referenceGrade == 0 || r.grade == referenceGrade) &&
-                (referenceTrack.isBlank() || r.track == referenceTrack) &&
+                ReferenceBankContract.rowMatchesTrack(r, referenceTrack) &&
                 (referenceSubject.isBlank() || r.subject == referenceSubject) &&
                 (referenceChapter.isBlank() || r.chapter == referenceChapter) &&
                 (referenceType.isBlank() || r.typeFa == referenceType) &&
@@ -100,7 +100,7 @@ data class QuestionBankUiState(
         get() {
             if (referenceGrade == 0) return emptyList()
             val fromRows = referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
-                .filter { referenceTrack.isBlank() || it.track == referenceTrack }
+                .filter { ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
             return fromRows.ifEmpty { ReferenceBankContract.subjectsFor(referenceGrade, referenceTrack) }
         }
@@ -110,7 +110,7 @@ data class QuestionBankUiState(
         get() {
             if (referenceSubject.isBlank()) return emptyList()
             return referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
-                .filter { referenceTrack.isBlank() || it.track == referenceTrack }
+                .filter { ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .filter { it.subject == referenceSubject }
                 .map { it.chapter }.filter { it.isNotBlank() }.distinct().sorted()
         }

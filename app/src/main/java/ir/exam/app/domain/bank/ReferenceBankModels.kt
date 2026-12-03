@@ -26,7 +26,10 @@ object ReferenceBankContract {
     const val SHARD_VERSION = "v3630"
 
     /** نشانی شارد تازه، بدون کش کهنه. */
-    fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION
+    private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
+    fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
+        if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
+            "&r=" + G10_LANGUAGE_REVISION else ""
 
     /** V360.3 — پایههای ۱ تا ۹ رشته ندارند؛ فیلد رشته فقط از پایهٔ ۱۰ میآید. */
     const val TRACK_MIN_GRADE = 10
@@ -52,7 +55,41 @@ object ReferenceBankContract {
     )
     val DROPPED_TYPES = setOf("درسنامه")
 
-    val TRACKS = listOf("", "عمومی", "ریاضی فیزیک", "علوم تجربی", "انسانی", "هنرستان")
+    val TRACKS = listOf("", "عمومی", "ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی", "هنرستان", "معارف")
+
+    /** V376 — نام‌های هم‌خوان: داده با نام کامل می‌آید، کاربر ممکن است کوتاه بگوید. */
+    private val TRACK_ALIASES = mapOf(
+        "معارف" to "علوم و معارف اسلامی",
+        "علوم و معارف" to "علوم و معارف اسلامی",
+        "ادبیات و علوم انسانی" to "انسانی",
+        "علوم انسانی" to "انسانی"
+    )
+
+    fun trackKey(track: String): String {
+        val clean = track.replace("\u200c", "").trim()
+        return TRACK_ALIASES[clean] ?: clean
+    }
+
+    fun sameTrack(rowTrack: String, wanted: String): Boolean =
+        wanted.isBlank() || trackKey(rowTrack) == trackKey(wanted)
+
+    // Explicit subject + release marker + exact four memberships; no legacy broadening.
+    private val LANGUAGE_SHARED_BANKS = mapOf(
+        "فارسی (1)" to "persian-g10-6aa123f7d2a886de",
+        "انگلیسی (1)" to "english-g10-6aa123f7d2a886de"
+    )
+    private val LANGUAGE_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی")
+
+    fun rowTracks(row: ReferenceBankRow): List<String> {
+        val eligible = row.eligibleTracks.map(::trackKey)
+        return if (row.grade == 10 && row.track.isBlank() &&
+            LANGUAGE_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
+            eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS
+        ) eligible else listOf(trackKey(row.track))
+    }
+
+    fun rowMatchesTrack(row: ReferenceBankRow, wanted: String): Boolean =
+        wanted.isBlank() || rowTracks(row).any { sameTrack(it, wanted) }
 
     private val PRIMARY_SUBJECTS = listOf(
         "فارسی", "ریاضی", "علوم تجربی", "قرآن و تعلیمات اسلامی",
@@ -252,7 +289,9 @@ data class ReferenceBankRow(
     val text: String = "",
     @SerialName("has_image") val hasImage: Boolean = false,
     @SerialName("image_count") val imageCount: Int = 0,
-    @SerialName("image_urls") val imageUrls: List<String> = emptyList()
+    @SerialName("image_urls") val imageUrls: List<String> = emptyList(),
+    @SerialName("eligible_tracks") val eligibleTracks: List<String> = emptyList(),
+    @SerialName("shared_bank") val sharedBank: String = ""
 )
 
 @Serializable

@@ -18,7 +18,41 @@
   var BASE = String(root.__REF_BANK_BASE__ || 'https://azmoon-media.s3.ir-thr-at1.arvanstorage.ir/reference-bank').replace(/\/+$/, '');
   var BP = root.BankPicker;
   var DIFF = (BP && BP.DIFFICULTY_LABELS) || ['تعییننشده', 'ساده', 'متوسط', 'دشوار', 'خیلی دشوار'];
-  var TRACKS = ['', 'عمومی', 'ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'هنرستان'];
+  var TRACKS = ['', 'عمومی', 'ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی', 'هنرستان', 'معارف'];
+  var TRACK_ALIASES = {
+    'معارف': 'علوم و معارف اسلامی',
+    'علوم و معارف': 'علوم و معارف اسلامی',
+    'ادبیات و علوم انسانی': 'انسانی',
+    'علوم انسانی': 'انسانی'
+  };
+  function trackKey(v) {
+    v = String(v == null ? '' : v).replace(/‌/g, '').trim();
+    return TRACK_ALIASES[v] || v;
+  }
+  function sameTrack(rowTrack, wanted) {
+    if (!wanted) return true;
+    return trackKey(rowTrack) === trackKey(wanted);
+  }
+  function rowTracks(row) {
+    var eligible = Array.isArray(row.eligible_tracks) ? row.eligible_tracks.map(trackKey) : [];
+    // Only the two approved G10 language banks may be shared across four tracks.
+    var languageBanks = {
+      'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
+      'انگلیسی (1)': 'english-g10-6aa123f7d2a886de'
+    };
+    var languageTracks = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
+    var languageBank = languageBanks[String(row.subject || '').trim()];
+    if (row.grade === 10 && languageBank && row.shared_bank === languageBank &&
+        !String(row.track || '').trim() && eligible.length === 4 &&
+        languageTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
+    return [trackKey(row.track)];
+  }
+  function rowMatchesTrack(row, wanted) {
+    if (!wanted) return true;
+    return rowTracks(row).some(function (t) { return sameTrack(t, wanted); });
+  }
   /* V382: selection-only quarantine; no raw record, cache entry or exam deletion. */
   var SELECTION_POLICY_VERSION = 'biology-g10-quarantine-v1';
   function referenceSelectable(row, contextGrade) {
@@ -200,7 +234,13 @@
     });
   }
 
-  function url(path) { return BASE + '/' + path + '?v=' + SHARD_VERSION; }
+  // Refresh G10 bank data only; keep other grades and saved exams untouched.
+  var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
+  function shardCacheKey(path) {
+    return path + '?v=' + SHARD_VERSION +
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&r=' + G10_LANGUAGE_REVISION : '');
+  }
+  function url(path) { return BASE + '/' + shardCacheKey(path); }
   function getJSON(path) {
     /* V360.9 — بدون کش: شارد تازه بعد از آپلود حتماً خوانده شود. */
     return fetch(url(path), {cache: 'no-store'}).then(function (r) {
@@ -399,7 +439,7 @@
     function subjectOptions() {
       if (!st.grade) return [];
       var base = st.rows.filter(function (r) {
-        if (!referenceSelectable(r, st.grade)) return false; return !st.track || String(r.track || '') === st.track; });
+        if (!referenceSelectable(r, st.grade)) return false; return rowMatchesTrack(r, st.track); });
       var out = uniq(base, 'subject');
       return out.length ? out : subjectsFor(st.grade, st.track);
     }
@@ -407,7 +447,7 @@
       if (!st.subject) return [];
       return uniq(st.rows.filter(function (r) {
         if (!referenceSelectable(r, st.grade)) return false;
-        return (!st.track || String(r.track || '') === st.track) && r.subject === st.subject;
+        return (rowMatchesTrack(r, st.track)) && r.subject === st.subject;
       }), 'chapter');
     }
     function typeOptions() {
@@ -459,7 +499,7 @@
       var s = String(st.query || '').toLowerCase();
       return st.rows.filter(function (r) {
         if (!referenceSelectable(r, st.grade)) return false;
-        if (st.track && String(r.track || '') !== st.track) return false;
+        if (!rowMatchesTrack(r, st.track)) return false;
         if (st.subject && r.subject !== st.subject) return false;
         if (st.chapter && r.chapter !== st.chapter) return false;
         if (st.type && r.type_fa !== st.type) return false;
