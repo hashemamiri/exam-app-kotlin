@@ -57,6 +57,15 @@
         languageTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
+    // V384: exact two-track membership, explicit lesson and archive marker.
+    var humanitiesBanks = {"جامعه شناسی (1)": "sociology-g10-45a1a56211a75e93", "ریاضی و آمار (1)": "math-statistics-g10-45a1a56211a75e93", "علوم و فنون ادبی (1)": "literary-sciences-g10-45a1a56211a75e93"};
+    var humanitiesBank = humanitiesBanks[String(row.subject || '').trim()];
+    var humanitiesTracks = ['انسانی', 'علوم و معارف اسلامی'];
+    if (row.grade === 10 && humanitiesBank && row.shared_bank === humanitiesBank &&
+        !String(row.track || '').trim() && eligible.length === 2 &&
+        humanitiesTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
     return [trackKey(row.track)];
   }
   function rowMatchesTrack(row, wanted) {
@@ -289,10 +298,11 @@
   }
 
   // Refresh G10 bank data only; keep other grades and saved exams untouched.
+  var G10_HUMANITIES_REVISION = 'humanities-45a1a56211a75e93-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&r=' + G10_LANGUAGE_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&h=' + G10_HUMANITIES_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا

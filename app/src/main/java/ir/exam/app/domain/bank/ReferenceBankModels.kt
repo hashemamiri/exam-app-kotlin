@@ -26,10 +26,11 @@ object ReferenceBankContract {
     const val SHARD_VERSION = "physics-g10-shared-v1"
 
     /** نشانی شارد تازه، بدون کش کهنه. */
+    private const val G10_HUMANITIES_REVISION = "humanities-45a1a56211a75e93-v1"
     private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&r=" + G10_LANGUAGE_REVISION else ""
+            "&h=" + G10_HUMANITIES_REVISION + "&r=" + G10_LANGUAGE_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -106,6 +107,14 @@ object ReferenceBankContract {
     )
     private val LANGUAGE_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی")
 
+    // V384: only these explicit G10 banks are shared between humanities and Islamic studies.
+    private val HUMANITIES_SHARED_BANKS = mapOf(
+        "جامعه شناسی (1)" to "sociology-g10-45a1a56211a75e93",
+        "ریاضی و آمار (1)" to "math-statistics-g10-45a1a56211a75e93",
+        "علوم و فنون ادبی (1)" to "literary-sciences-g10-45a1a56211a75e93"
+    )
+    private val HUMANITIES_SHARED_TRACKS = setOf("انسانی", "علوم و معارف اسلامی")
+
     fun rowTracks(row: ReferenceBankRow): List<String> {
         val eligible = row.eligibleTracks.map(::trackKey)
         return if (row.grade == 10 && row.subject.trim() == "فیزیک (1)" &&
@@ -114,6 +123,9 @@ object ReferenceBankContract {
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             LANGUAGE_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS
+        ) eligible else if (row.grade == 10 && row.track.isBlank() &&
+            HUMANITIES_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
+            eligible.size == 2 && eligible.toSet() == HUMANITIES_SHARED_TRACKS
         ) eligible else listOf(trackKey(row.track))
     }
 
