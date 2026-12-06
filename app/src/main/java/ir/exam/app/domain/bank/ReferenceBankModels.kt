@@ -26,11 +26,12 @@ object ReferenceBankContract {
     const val SHARD_VERSION = "physics-g10-shared-v1"
 
     /** نشانی شارد تازه، بدون کش کهنه. */
+    private const val G10_MATH_REVISION = "math-g10-065e34e715c855ef-v1"
     private const val G10_HUMANITIES_REVISION = "humanities-45a1a56211a75e93-v1"
     private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&h=" + G10_HUMANITIES_REVISION + "&r=" + G10_LANGUAGE_REVISION else ""
+            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&r=" + G10_LANGUAGE_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -84,7 +85,8 @@ object ReferenceBankContract {
         "معارف" to "علوم و معارف اسلامی",
         "علوم و معارف" to "علوم و معارف اسلامی",
         "ادبیات و علوم انسانی" to "انسانی",
-        "علوم انسانی" to "انسانی"
+        "علوم انسانی" to "انسانی",
+        "تجربی" to "علوم تجربی"
     )
 
     fun trackKey(track: String): String {
@@ -416,10 +418,26 @@ data class ReferenceBankQuestion(
      * V360.9 — nullable است تا بتوان «شارد کهنه» (بدون این فیلد) را از
      * «سؤال بدون تصویر گزینه» (فیلد هست ولی همگی null) تشخیص داد.
      */
-    @SerialName("option_images") val optionImages: List<String?>? = null
+    @SerialName("option_images") val optionImages: List<String?>? = null,
+    /**
+     * V386 — HTML افزودهٔ گزینه‌ها؛ فقط روی سؤال‌های دارای گزینهٔ چندتصویری میآید.
+     * null یا خالی یعنی رفتار قبلی: متنِ گزینه و حداکثر یک تصویر برای هر گزینه.
+     */
+    @SerialName("option_html") val optionHtml: List<String>? = null
 ) {
     val optionImageList: List<String?>
         get() = optionImages.orEmpty()
+
+    /** HTML همان گزینهها به ترتیب منبع (متن و تصویر درهم). */
+    val optionHtmlList: List<String>
+        get() = optionHtml.orEmpty()
+
+    /** تصویرهای همان گزینه: از option_html اگر آمده، وگرنه همان حداکثر یک تصویر قدیمی. */
+    fun optionImageUrlsAt(index: Int): List<String> {
+        val html = optionHtmlList.getOrNull(index)
+        return if (html != null) ReferenceBankMedia.imageUrlsFromHtml(html)
+        else listOfNotNull(optionImageList.getOrNull(index)?.takeIf { !it.isNullOrBlank() })
+    }
 
     /** آیا شارد قدیمی است؟ یعنی فیلد option_images اصلاً وجود ندارد. */
     val shardIsStale: Boolean
@@ -434,7 +452,10 @@ data class ReferenceBankQuestion(
             // پیوست‌ها هم می‌آیند: بی‌تکرار، بی تصویر گزینه، بی تصویر پاسخ.
             val inQuestion = ReferenceBankMedia.imageUrlsFromHtml(qHtml)
             val inAnswer = ReferenceBankMedia.imageUrlsFromHtml(answerHtml)
-            val optionOnly = optionImageList.filterNotNull().filter { it.isNotBlank() }
+            // V386 — option_html: تصاویر همهٔ گزینههای چندتصویری فقط گزینهایاند.
+            val optionOnly = (optionImageList.filterNotNull() +
+                optionHtmlList.flatMap { ReferenceBankMedia.imageUrlsFromHtml(it) })
+                .filter { it.isNotBlank() }.distinct()
             return (inQuestion + imageUrls).distinct()
                 .filterNot { it in inAnswer || it in optionOnly }
         }

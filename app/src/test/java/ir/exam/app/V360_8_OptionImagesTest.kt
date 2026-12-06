@@ -111,7 +111,7 @@ class V360_8_OptionImagesTest {
         assertTrue("optionImages = optionImagesForDraft" in mapper)
         assertTrue("questionImageUrls.take(8)" in mapper)
         val dialog = src("app/src/main/java/ir/exam/app/ui/bank/ReferenceBankDialog.kt")
-        assertTrue("question.optionImageList.getOrNull(i)" in dialog)
+        assertTrue("question.optionImageUrlsAt(i).forEach" in dialog)
         assertTrue("question.shardIsStale" in dialog)
         val screen = src("app/src/main/java/ir/exam/app/ui/bank/QuestionBankScreen.kt")
         assertTrue("q.optionImages.orEmpty().getOrNull(index)" in screen)

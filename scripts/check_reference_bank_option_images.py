@@ -55,6 +55,23 @@ def validate_shard(path):
             problems.append(key + ": طول option_images با options برابر نیست")
             continue
         allu = set(q.get("image_urls") or [])
+        oh = q.get("option_html")
+        if oh is not None:
+            if not isinstance(oh, list) or len(oh) != len(opts):
+                problems.append(key + ": طول option_html با options برابر نیست")
+                continue
+            max_imgs = 0
+            for i, h in enumerate(oh):
+                if not isinstance(h, str):
+                    problems.append(key + ": option_html[" + str(i) + "] رشته نیست")
+                    continue
+                imgs = re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', h)
+                max_imgs = max(max_imgs, len(imgs))
+                for u in imgs:
+                    if u not in allu:
+                        problems.append(key + ": تصویر option_html گزینه " + str(i) + " در image_urls نیست")
+            if max_imgs < 2:
+                problems.append(key + ": option_html ثبت شده ولی هیچ گزینهای دو تصویر ندارد")
         for i, u in enumerate(oi):
             if not u:
                 continue
@@ -78,11 +95,20 @@ def main() -> int:
     ok("ترتیب تصویر گزینهها حفظ میشود", "image_urls_in_order" in review)
     models = (ROOT / "app/src/main/java/ir/exam/app/domain/bank/ReferenceBankModels.kt").read_text(encoding="utf-8")
     ok("مدل اپ فیلد تازه را میخواند", '@SerialName("option_images")' in models)
+    # V386 — گزینهٔ چندتصویری: فلد افزوده option_html در مدل و سایت.
+    ok("مدل اپ فیلد option_html را میخواند", '@SerialName("option_html")' in models)
+    if "optionOnly" in models:  # main — union تصاویر option_html در صورت سؤال
+        ok("مدل اپ تصاویر option_html را برای صورت سؤال جدا میکند", "optionHtmlList.flatMap" in models)
+    else:  # staging — صورت سؤال فقط از q_html (بدون مسیر گزینه)
+        ok("مدل اپ (staging) صورت سؤال را فقط از q_html میگیرد", "imageUrlsFromHtml(qHtml)" in models)
+    ok("مدل اپ تصویر هر گزینه را از option_html میخواند", "fun optionImageUrlsAt" in models)
     ok("صورت سؤال فقط تصویرهای q_html را میگیرد", "imageUrlsFromHtml(qHtml)" in models)
     mapper = (ROOT / "app/src/main/java/ir/exam/app/ui/bank/ReferenceBankMapper.kt").read_text(encoding="utf-8")
     ok("نگاشت اپ تصویر گزینهها را میگذارد", "optionImages = optionImagesForDraft" in mapper)
     ok("نگاشت اپ تصویر گزینهها را وارد متن سؤال نمیکند", "questionImageUrls.take(8)" in mapper)
     ref = (ROOT / "site/src/refbank.js").read_text(encoding="utf-8")
+    ok("سایت option_html را میخواند", "p.option_html" in ref)
+    ok("سایت option_html را رندر میکند", "p.option_html[i]" in ref)
     ok("سایت option_images میخواند", "p.option_images" in ref)
     ok("سایت optionImages میسازد", "q.optionImages = q.type === 'multiple'" in ref)
     ok("سایت صورت سؤال را از q_html میگیرد", "imgUrls(p.q_html || '')" in ref)

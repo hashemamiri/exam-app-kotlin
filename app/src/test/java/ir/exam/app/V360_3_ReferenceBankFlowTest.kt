@@ -156,7 +156,7 @@ class V360_3_ReferenceBankFlowTest {
         assertTrue("answerImages" in siteBuilder)
         assertTrue("پاسخ / پاسخنامه" in siteBuilder)
         val ref = src("site/src/refbank.js")
-        assertTrue("answerImages: inc ? sp.answer.slice(0, 8) : []" in ref)
+        assertTrue("answerImages: inc ? sp.answer.slice(0, 12) : []" in ref)
         assertTrue("function setAnswer(row) { st.includeAnswerById[row.id] = !answerOn(row); draw(); }" in ref)
     }
 

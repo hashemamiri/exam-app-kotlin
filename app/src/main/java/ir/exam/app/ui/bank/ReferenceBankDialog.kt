@@ -361,15 +361,31 @@ private fun ReferenceBankResults(
                                 )
                             }
                             detail.options.forEachIndexed { index, option ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    NativeMathText(source = "${index + 1}) ${option.ifBlank { "گزینه ${index + 1}" }}",
-                                        fontSize = MaterialTheme.typography.bodySmall.fontSize, modifier = Modifier.weight(1f))
-                                    detail.optionImageList.getOrNull(index)?.takeIf { !it.isNullOrBlank() }?.let { url ->
-                                        RefBankImage(
-                                            url = url, contentDescription = "تصویر گزینه ${index + 1}",
-                                            modifier = Modifier.widthIn(max = 180.dp).heightIn(max = 110.dp),
-                                            contentScale = ContentScale.Fit
-                                        )
+                                // V386 — option_html: تصاویر همان گزینه کنار متن همان گزینه.
+                                val optionUrls = detail.optionImageUrlsAt(index)
+                                if (detail.optionHtmlList.isNotEmpty()) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        NativeMathText(source = "${index + 1}) ${option.ifBlank { "گزینه ${index + 1}" }}",
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize)
+                                        optionUrls.forEach { url ->
+                                            RefBankImage(
+                                                url = url, contentDescription = "تصویر گزینه ${index + 1}",
+                                                modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        NativeMathText(source = "${index + 1}) ${option.ifBlank { "گزینه ${index + 1}" }}",
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize, modifier = Modifier.weight(1f))
+                                        optionUrls.firstOrNull()?.let { url ->
+                                            RefBankImage(
+                                                    url = url, contentDescription = "تصویر گزینه ${index + 1}",
+                                                    modifier = Modifier.widthIn(max = 180.dp).heightIn(max = 110.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                        }
                                     }
                                 }
                             }
@@ -486,7 +502,7 @@ private fun ReferenceBankPreview(
                             fontSize = MaterialTheme.typography.bodySmall.fontSize
                         )
                         // V360.8 — تصویر گزینه کنار همان گزینه، نه زیر متن سؤال.
-                        question.optionImageList.getOrNull(i)?.let { url ->
+                        question.optionImageUrlsAt(i).forEach { url ->  // V386 — option_html
                             RefBankImage(
                                 url = url,
                                 contentDescription = "تصویر گزینه ${i + 1}",
@@ -502,7 +518,7 @@ private fun ReferenceBankPreview(
                         Text("پاسخ / راهنما", style = MaterialTheme.typography.labelMedium)
                         NativeMathText(source = answer, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     }
-                    question.answerImageUrls.take(8).forEach { url ->
+                    question.answerImageUrls.take(12).forEach { url ->
                         RefBankImage(
                             url = url,
                             contentDescription = "تصویر پاسخ",

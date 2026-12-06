@@ -26,7 +26,8 @@
     'معارف': 'علوم و معارف اسلامی',
     'علوم و معارف': 'علوم و معارف اسلامی',
     'ادبیات و علوم انسانی': 'انسانی',
-    'علوم انسانی': 'انسانی'
+    'علوم انسانی': 'انسانی',
+    'تجربی': 'علوم تجربی'
   };
   function trackKey(v) {
     v = String(v == null ? '' : v).replace(/‌/g, '').trim();
@@ -298,11 +299,12 @@
   }
 
   // Refresh G10 bank data only; keep other grades and saved exams untouched.
+  var G10_MATH_REVISION = 'math-g10-065e34e715c855ef-v1';
   var G10_HUMANITIES_REVISION = 'humanities-45a1a56211a75e93-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&h=' + G10_HUMANITIES_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
@@ -536,6 +538,11 @@
     var ans = imgUrls(p.answer_html || '');
     var opts = (p.option_images || []).map(function (u) { return u || null; });
     var optionOnly = opts.filter(Boolean);
+    /* V386 — option_html: تصاویر همهٔ گزینه‌های چندتصویری فقط گزینه‌ای‌اند
+       و هرگز به صورت سؤال یا پیوست‌ها نمی‌روند. */
+    (p.option_html || []).forEach(function (h) {
+      imgUrls(h).forEach(function (u) { if (u && optionOnly.indexOf(u) < 0) optionOnly.push(u); });
+    });
     all.forEach(function (u) {
       if (u && ans.indexOf(u) < 0 && optionOnly.indexOf(u) < 0 && q.indexOf(u) < 0) q.push(u);
     });
@@ -596,7 +603,7 @@
       score: 1, options: optionTokens, correctIndex: p.correct_index == null ? null : p.correct_index,
       expectedText: '', images: sp.question.slice(0, 8), optionImages: [],
       answerExplanation: inc ? answerTokens : '',
-      answerImages: inc ? sp.answer.slice(0, 8) : []
+      answerImages: inc ? sp.answer.slice(0, 12) : []
     };
     /* V363 — گزینه‌های کاملاً خالی و بی‌تصویر «تشریحی» می‌شوند، نه تستیِ بی‌متن. */
     var optsBlank = (p.options || []).length > 0 &&
@@ -920,11 +927,17 @@
       return bits.filter(Boolean).join(' · ');
     }
     function appendOptions(parent, p) {
+      var rich = Array.isArray(p.option_html) && p.option_html.length === (p.options || []).length;
       (p.options || []).forEach(function (o, i) {
         var item = el('div', {class: 'ref-option'});
-        item.appendChild(richInto(el('div', {class: 'ref-option-text'}), fa(i + 1) + ') ' + String(o || '')));
-        var u = (p.option_images || [])[i];
-        if (u) item.appendChild(el('img', {src: u, alt: 'تصویر گزینه ' + fa(i + 1), loading: 'lazy'}));
+        /* V386 — گزینهٔ چندتصویری: HTML خودِ گزینه (متن و تصاویر به ترتیب منبع). */
+        if (rich && p.option_html[i]) {
+          item.appendChild(fillHtml(el('div', {class: 'ref-option-text'}), fa(i + 1) + ') ' + p.option_html[i]));
+        } else {
+          item.appendChild(richInto(el('div', {class: 'ref-option-text'}), fa(i + 1) + ') ' + String(o || '')));
+          var u = (p.option_images || [])[i];
+          if (u) item.appendChild(el('img', {src: u, alt: 'تصویر گزینه ' + fa(i + 1), loading: 'lazy'}));
+        }
         parent.appendChild(item);
       });
     }
