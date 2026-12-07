@@ -57,7 +57,7 @@ ok(JSON.stringify(p)===before,'payload still immutable after legacy draft');
 /* کش: فقط g10 تازه میشود. */
 for(const name of ['catalog/g10.json','catalog/g10-s4.json','questions/g10.idx.json','questions/g10.p668.json','questions/g10.p1012.json']){
   const key=c.key(name);
-  ok(key.includes('&m=math-g10-065e34e715c855ef-v1'),'experimental G10 refresh');
+  ok(key.includes('&m=math1-g10-6d8216b2f527b521-v1'),'experimental G10 refresh');
   ok(key.includes('&h=humanities-45a1a56211a75e93-v1'),'old humanities kept');
   ok(key.endsWith('&r=languages-6aa123f7d2a886de-v1'),'old language kept');
 }

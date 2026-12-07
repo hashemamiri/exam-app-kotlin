@@ -46,6 +46,14 @@
         eligible.length === 2 && wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
+    /* V387 — ریاضی (1) دهم بین ریاضی-فیزیک و تجربی مشترک است؛ فقط با نشان
+       آزادسازی دقیق و عضویت دو رشتهٔ تأییدشده. ردیفهای بدون نشان رفتار قبلی را دارند. */
+    var math1Wanted = ['ریاضی فیزیک', 'علوم تجربی'];
+    if (row.grade === 10 && String(row.subject || '').trim() === 'ریاضی (1)' &&
+        row.shared_bank === 'math1-g10-6d8216b2f527b521' && !String(row.track || '').trim() &&
+        eligible.length === 2 && math1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
     // Only the two approved G10 language banks may be shared across four tracks.
     var languageBanks = {
       'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
@@ -299,7 +307,7 @@
   }
 
   // Refresh G10 bank data only; keep other grades and saved exams untouched.
-  var G10_MATH_REVISION = 'math-g10-065e34e715c855ef-v1';
+  var G10_MATH_REVISION = 'math1-g10-6d8216b2f527b521-v1';
   var G10_HUMANITIES_REVISION = 'humanities-45a1a56211a75e93-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
   function shardCacheKey(path) {
