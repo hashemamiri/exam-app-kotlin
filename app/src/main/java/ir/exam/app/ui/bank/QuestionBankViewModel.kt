@@ -70,10 +70,7 @@ data class QuestionBankUiState(
     val referenceIncludeAnswer: Boolean = true,
     val referencePicked: Set<Long> = emptySet(),
     val referenceCatalogMissing: Boolean = false,
-    val referenceLoadedNote: String? = null,
-    // V389 — بارگذاری تدریجی: صفحهٔ اول فوری، بقیهٔ صفحات به‌ترتیب در پس‌زمینه
-    val referenceWarmDone: Int = 0,
-    val referenceWarmTotal: Int = 0
+    val referenceLoadedNote: String? = null
 ) {
 
     /** پالایش محلی؛ پس از تأیید فیلتر، محتوای شارد پایه خودکار بارگیری می‌شود. */
@@ -306,12 +303,11 @@ class QuestionBankViewModel(
         if (open && _state.value.referenceRows.isEmpty()) loadReferenceCatalog()
     }
 
-    /** V389 — هر تغییر فیلتر، زنجیرهٔ گرم‌شدن قبلی را باطل و پیشرفت را پاک می‌کند. */
+    /** V390 — هر تغییر فیلتر، پیش‌بارگذاری «یک صفحه جلوتر» را باطل می‌کند. */
     private fun invalidateReferenceWarm() {
         referenceWarmGeneration++
         referenceWarmJob?.cancel()
         referenceWarmJob = null
-        _state.update { it.copy(referenceWarmDone = 0, referenceWarmTotal = 0) }
     }
 
     fun setReferenceGrade(grade: Int) {
@@ -392,10 +388,10 @@ class QuestionBankViewModel(
     /** V360.5 — آیکن فیلتر، همان پنجرهٔ کشویی را برمیگرداند. */
     fun openReferenceFilter() = _state.update { it.copy(referenceResultsOpen = false) }
 
-    /** V389 — تأیید فیلتر: صفحهٔ اول بلافاصله، بقیهٔ صفحات به‌ترتیب در پس‌زمینه. */
+    /** V390 — تأیید فیلتر: صفحهٔ اول بلافاصله؛ فقط یک صفحه جلوتر پیش‌بارگذاری می‌شود. */
     fun applyReferenceFilter() {
         _state.update { it.copy(referenceResultsOpen = true, referencePage = 0, referenceError = null) }
-        startReferenceWarmChain()
+        loadReferenceQuestionDetails()
     }
 
     /** V389 — بارگذاری جزئیات یک صفحه؛ پایه‌های همان صفحه هم‌زمان خوانده می‌شوند. */
@@ -444,37 +440,24 @@ class QuestionBankViewModel(
     }
 
     fun loadReferenceQuestionDetails() = viewModelScope.launch {
-        loadReferencePageDetails(pageIndex = _state.value.referencePage, foreground = true)
+        val page = _state.value.referencePage
+        if (!loadReferencePageDetails(pageIndex = page, foreground = true)) return@launch
+        prefetchReferencePage(page + 1)
     }
 
     /**
-     * V389 — زنجیرهٔ گرم‌شدن: نخست صفحهٔ اول فوری (با جزئیات کامل)، بعد صفحات
-     * بعدی دقیقاً به‌ترتیب و یکی‌یکی در پس‌زمینه خوانده می‌شوند — نه همه با هم.
-     * فقط حافظهٔ نشست پر می‌شود؛ به‌جز پیشرفت، هیچ حالتی از رابط عوض نمی‌شود.
+     * V390 — فقط یک صفحه جلوتر: پس از نمایش صفحهٔ جاری، صفحهٔ بعد یک‌بار و بی‌صدا
+     * در پس‌زمینه خوانده می‌شود. نسل فعلی نگهبان است؛ با هر تغییر فیلتر پیش‌بارگذاری
+     * در حالِ اجرا باطل می‌شود — نه حلقهٔ همهٔ صفحات که اپ را می‌گرفت.
      */
-    private fun startReferenceWarmChain() {
-        val generation = ++referenceWarmGeneration
+    private fun prefetchReferencePage(pageIndex: Int) {
         referenceWarmJob?.cancel()
-        _state.update { it.copy(referenceWarmDone = 0, referenceWarmTotal = 0) }
+        referenceWarmJob = null
+        if (pageIndex >= _state.value.referencePages) return
+        val generation = referenceWarmGeneration
         referenceWarmJob = viewModelScope.launch {
             if (generation != referenceWarmGeneration) return@launch
-            if (!loadReferencePageDetails(pageIndex = 0, foreground = true)) return@launch
-            var nextIndex = 1
-            var done = 0
-            while (true) {
-                if (generation != referenceWarmGeneration) return@launch
-                val totalPages = _state.value.referencePages
-                if (nextIndex >= totalPages) break
-                _state.update { it.copy(referenceWarmTotal = totalPages - 1, referenceWarmDone = done) }
-                if (!loadReferencePageDetails(pageIndex = nextIndex, foreground = false)) {
-                    _state.update { it.copy(referenceWarmTotal = 0, referenceWarmDone = 0) }
-                    return@launch
-                }
-                done++
-                nextIndex++
-                _state.update { it.copy(referenceWarmDone = done) }
-            }
-            _state.update { it.copy(referenceWarmTotal = 0, referenceWarmDone = 0) }
+            loadReferencePageDetails(pageIndex = pageIndex, foreground = false)
         }
     }
 

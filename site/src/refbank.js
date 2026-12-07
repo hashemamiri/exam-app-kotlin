@@ -648,7 +648,7 @@
     var st = {
       grade: 0, track: '', subject: '', chapter: '', type: '', difficulty: '', query: '',
       page: 0, size: 25, image: '', rows: [], loaded: [], picked: {}, includeAnswer: true, detailFailed: {},
-      includeAnswerById: {}, details: {}, detailLoaded: {}, detailPending: {},
+      includeAnswerById: {}, details: {}, detailPending: {},
       filterOpen: true, searchOpen: false, missing: false, loading: false, note: null, error: null
     };
 
@@ -844,22 +844,25 @@
     function rowGrade(r) { return Math.max(1, Math.min(12, Number(r.grade) || Number(st.grade) || 1)); }
 
     function loadDetails() {
-      /* V369 — فقط پایه‌های همین صفحه خوانده می‌شوند؛ قبلاً با «همهٔ پایه‌ها» هر ۱۲
-         شارد (هر کدام چند مگابایت) پشت «تأیید» دانلود می‌شد. */
-      var pageRows = st.grade ? st.rows : filtered().slice(st.page * st.size, (st.page + 1) * st.size);
-      var grades = st.grade ? [st.grade] : uniq(pageRows, 'grade').map(Number);
-      grades.forEach(function (g) {
-        if (st.detailLoaded[g] || st.detailPending[g]) return;
+      /* V390 — خواستهٔ کاربر: در هر حالتی (پایهٔ تنها یا همه) فقط شناسه‌های همین
+         صفحه خوانده می‌شود؛ بعد از صفحهٔ اول فقط یک صفحه جلوتر پیش‌بارگذاری می‌شود —
+         نه کل پایه یک‌جا (کندی سایت) و نه حلقهٔ همهٔ صفحات. */
+      var pageRows = filtered().slice(st.page * st.size, (st.page + 1) * st.size);
+      var byGrade = {};
+      pageRows.forEach(function (r) {
+        if (st.details[r.id]) return;
+        var g = rowGrade(r);
+        (byGrade[g] = byGrade[g] || []).push(r.id);
+      });
+      Object.keys(byGrade).forEach(function (gk) {
+        var g = Number(gk);
+        if (st.detailPending[g]) return;
         st.detailPending[g] = true; draw();
-        var pageIds = pageRows.filter(function (r) { return rowGrade(r) === g; })
-          .map(function (r) { return r.id; });
-        questionsFor(g, pageIds).then(function (all) {
-          st.detailLoaded[g] = true;
+        questionsFor(g, byGrade[gk]).then(function (all) {
           st.rows.forEach(function (r) { if (rowGrade(r) === g && all[String(r.id)]) st.details[r.id] = all[String(r.id)]; });
         }).catch(function (e) {
-          /* V377 — خطای یک‌باره («Network request failed») نباید این پایه را برای
-             همیشه «خوانده‌شده» علامت بزند و کارت‌ها را بی‌متن بگذارد. */
-          st.detailLoaded[g] = false;
+          /* V377 — خطای یک‌باره نباید چیزی را برای همیشه «خوانده‌شده» علامت بزند؛
+             شناسه‌های نرسیده در st.details نیستند و تلاش بعدی خودکار تکرار می‌کند. */
           st.detailFailed = st.detailFailed || {};
           st.detailFailed[g] = true;
           st.error = 'بارگیری متن سؤال‌های پایه ' + fa(g) + ' ناموفق بود؛ «تلاش دوباره» را بزنید.';
@@ -867,17 +870,20 @@
       });
       prefetchNext();
     }
+
     /* V370 — صفحهٔ بعد در زمان بی‌کاری خوانده می‌شود تا دکمهٔ «بعدی» فوری جواب دهد. */
     function idleRun(fn) {
       if (root.requestIdleCallback) root.requestIdleCallback(fn, {timeout: 2500});
       else setTimeout(fn, 1200);
     }
+    /* V390 — فقط صفحهٔ بعد در زمان بی‌کاری خوانده می‌شود تا «بعدی» فوری جواب دهد؛
+       در هر حالتی (با پایهٔ انتخاب‌شده هم) و فقط برای شناسه‌هایی که هنوز نرسیده‌اند. */
     function prefetchNext() {
-      if (st.grade) return;
       var f = filtered(), start = (st.page + 1) * st.size;
       if (start >= f.length) return;
       var byGrade = {};
       f.slice(start, start + st.size).forEach(function (r) {
+        if (st.details[r.id]) return;
         var g = rowGrade(r);
         (byGrade[g] = byGrade[g] || []).push(r.id);
       });

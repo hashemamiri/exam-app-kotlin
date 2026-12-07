@@ -180,14 +180,6 @@ internal fun ReferenceBankDialog(
                         ) { Icon(Icons.Outlined.Add, contentDescription = "افزودن گروهی به آزمون", tint = MaterialTheme.colorScheme.primary) }
                         if (state.referenceDetailsLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
-                    // V389 — پیشرفت بارگذاری تدریجی صفحات بعدی
-                    if (state.referenceWarmTotal > state.referenceWarmDone) {
-                        Text(
-                            "بارگذاری صفحات بعدی ${state.referenceWarmDone}/${state.referenceWarmTotal} …",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
                     if (searchOpen) {
                         OutlinedTextField(
                             value = state.referenceQuery,
