@@ -27,11 +27,12 @@ object ReferenceBankContract {
 
     /** نشانی شارد تازه، بدون کش کهنه. */
     private const val G10_MATH_REVISION = "math1-g10-6d8216b2f527b521-v1"
+    private const val G10_CHEM_REVISION = "chem1-g10-bf6df238de00adf7-v1"
     private const val G10_HUMANITIES_REVISION = "humanities-45a1a56211a75e93-v1"
     private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&r=" + G10_LANGUAGE_REVISION else ""
+            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -106,6 +107,10 @@ object ReferenceBankContract {
     private const val MATH1_SHARED_BANK = "math1-g10-6d8216b2f527b521"
     private val MATH1_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
 
+    // V388: شیمی (1) دهم فقط بین ریاضی-فیزیک و علوم تجربی مشترک است.
+    private const val CHEM1_SHARED_BANK = "chem1-g10-bf6df238de00adf7"
+    private val CHEM1_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
+
     // Explicit subject + release marker + exact four memberships; no legacy broadening.
     private val LANGUAGE_SHARED_BANKS = mapOf(
         "فارسی (1)" to "persian-g10-6aa123f7d2a886de",
@@ -129,6 +134,9 @@ object ReferenceBankContract {
         ) eligible else if (row.grade == 10 && row.subject.trim() == "ریاضی (1)" &&
             row.sharedBank == MATH1_SHARED_BANK && row.track.isBlank() &&
             eligible.size == 2 && eligible.toSet() == MATH1_SHARED_TRACKS
+        ) eligible else if (row.grade == 10 && row.subject.trim() == "شیمی (1)" &&
+            row.sharedBank == CHEM1_SHARED_BANK && row.track.isBlank() &&
+            eligible.size == 2 && eligible.toSet() == CHEM1_SHARED_TRACKS
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             LANGUAGE_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS

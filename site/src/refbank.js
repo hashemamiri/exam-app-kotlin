@@ -54,6 +54,14 @@
         eligible.length === 2 && math1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
+    /* V388 — شیمی (1) دهم بین ریاضی-فیزیک و تجربی مشترک است؛ فقط با نشان
+       آزادسازی دقیق و عضویت دو رشتهٔ تأییدشده. ردیفهای بدون نشان رفتار قبلی را دارند. */
+    var chem1Wanted = ['ریاضی فیزیک', 'علوم تجربی'];
+    if (row.grade === 10 && String(row.subject || '').trim() === 'شیمی (1)' &&
+        row.shared_bank === 'chem1-g10-bf6df238de00adf7' && !String(row.track || '').trim() &&
+        eligible.length === 2 && chem1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
     // Only the two approved G10 language banks may be shared across four tracks.
     var languageBanks = {
       'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
@@ -308,11 +316,12 @@
 
   // Refresh G10 bank data only; keep other grades and saved exams untouched.
   var G10_MATH_REVISION = 'math1-g10-6d8216b2f527b521-v1';
+  var G10_CHEM_REVISION = 'chem1-g10-bf6df238de00adf7-v1';
   var G10_HUMANITIES_REVISION = 'humanities-45a1a56211a75e93-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
