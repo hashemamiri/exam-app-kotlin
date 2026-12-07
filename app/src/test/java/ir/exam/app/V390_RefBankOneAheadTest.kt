@@ -88,7 +88,7 @@ class V390_RefBankOneAheadTest {
         val pre = site.substringAfter("function prefetchNext()")
             .substringBefore("function addRows")
         assertTrue("پیش‌بارگذاری فقط شناسه‌های نرسیده", "if (st.details[r.id]) return;" in pre)
-        assertFalse("پیش‌بارگذاری برای پایهٔ تنها هم هست", "if (st.grade) return;" !in pre)
+        assertFalse("پیش‌بارگذاری برای پایهٔ تنها هم هست", "if (st.grade) return;" in pre)
         assertTrue("پیش‌بارگذاری در زمان بی‌کاری", "requestIdleCallback" in site)
         assertTrue("اسکلتون سطر هنوز هست", "ref-skel-line" in site)
     }
