@@ -45,7 +45,7 @@ class V389_RefBankWarmChainTest {
         // زنجیره فقط یک کوروتین است؛ نه launch جدا برای هر صفحه.
         val chain = vm.substringAfter("private fun startReferenceWarmChain()")
             .substringBefore("fun toggleReferencePick")
-        assertTrue("یک کوروتین واحد", chain.count("viewModelScope.launch") == 1)
+        assertTrue("یک کوروتین واحد", chain.split("viewModelScope.launch").size - 1 == 1)
         assertFalseGuard("بدون launch هم‌زمان در زنجیره", chain, "forEach {")
     }
 
