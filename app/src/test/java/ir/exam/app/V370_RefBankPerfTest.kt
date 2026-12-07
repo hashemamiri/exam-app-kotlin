@@ -66,7 +66,7 @@ class V370_RefBankPerfTest {
     fun `app loads details for page ids only`() {
         val vm = src("app/src/main/java/ir/exam/app/ui/bank/QuestionBankViewModel.kt")
         assertTrue("شناسه‌های صفحه", "referenceRepository.questions(grade, needIds)" in vm)
-        assertTrue("پیش‌خوانی صفحهٔ بعد", "prefetchNextReferencePage()" in vm)
+        assertTrue("پیش‌خوانی تدریجی صفحات", "startReferenceWarmChain()" in vm)
         val dialog = src("app/src/main/java/ir/exam/app/ui/bank/ReferenceBankDialog.kt")
         assertTrue("اسکلتون در پنجره", "ReferenceBankSkeleton()" in dialog)
     }

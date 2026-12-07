@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 
 data class QuestionBankUiState(
@@ -67,7 +70,10 @@ data class QuestionBankUiState(
     val referenceIncludeAnswer: Boolean = true,
     val referencePicked: Set<Long> = emptySet(),
     val referenceCatalogMissing: Boolean = false,
-    val referenceLoadedNote: String? = null
+    val referenceLoadedNote: String? = null,
+    // V389 — بارگذاری تدریجی: صفحهٔ اول فوری، بقیهٔ صفحات به‌ترتیب در پس‌زمینه
+    val referenceWarmDone: Int = 0,
+    val referenceWarmTotal: Int = 0
 ) {
 
     /** پالایش محلی؛ پس از تأیید فیلتر، محتوای شارد پایه خودکار بارگیری می‌شود. */
@@ -187,9 +193,9 @@ class QuestionBankViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(QuestionBankUiState())
     private val referenceQuestionCache = mutableMapOf<Int, Map<String, ReferenceBankQuestion>>()
-    private val referenceQuestionLoading = mutableSetOf<Int>()
-    /** V370 — پایه‌هایی که پیش‌خوانی‌شان در جریان است، تا دوباره شروع نشود. */
-    private val prefetchingGrades = mutableSetOf<Int>()
+    /** V389 — زنجیرهٔ گرم‌شدن تدریجی صفحات؛ با تغییر فیلتر/پایه باطل می‌شود. */
+    private var referenceWarmJob: Job? = null
+    private var referenceWarmGeneration = 0
     val state = _state.asStateFlow()
 
     init { load() }
@@ -289,6 +295,7 @@ class QuestionBankViewModel(
     // ------------------------------------------------------------------
 
     fun openReferenceBank(open: Boolean) {
+        if (!open) invalidateReferenceWarm()
         _state.update {
             it.copy(
                 referenceOpen = open,
@@ -299,8 +306,17 @@ class QuestionBankViewModel(
         if (open && _state.value.referenceRows.isEmpty()) loadReferenceCatalog()
     }
 
+    /** V389 — هر تغییر فیلتر، زنجیرهٔ گرم‌شدن قبلی را باطل و پیشرفت را پاک می‌کند. */
+    private fun invalidateReferenceWarm() {
+        referenceWarmGeneration++
+        referenceWarmJob?.cancel()
+        referenceWarmJob = null
+        _state.update { it.copy(referenceWarmDone = 0, referenceWarmTotal = 0) }
+    }
+
     fun setReferenceGrade(grade: Int) {
         val g = grade.coerceIn(0, ReferenceBankContract.MAX_GRADE)
+        invalidateReferenceWarm()
         _state.update {
             it.copy(
                 referenceGrade = g,
@@ -322,20 +338,38 @@ class QuestionBankViewModel(
     }
 
     fun setReferenceTrack(value: String) {
+        invalidateReferenceWarm()
         _state.update {
             it.copy(referenceTrack = value, referenceSubject = "", referenceChapter = "", referencePage = 0)
         }
     }
 
-    fun setReferenceSubject(value: String) =
+    fun setReferenceSubject(value: String) {
+        invalidateReferenceWarm()
         _state.update { it.copy(referenceSubject = value, referenceChapter = "", referencePage = 0) }
+    }
 
-    fun setReferenceChapter(value: String) = _state.update { it.copy(referenceChapter = value, referencePage = 0) }
-    fun setReferenceType(value: String) = _state.update { it.copy(referenceType = value, referencePage = 0) }
-    fun setReferenceDifficulty(value: Int?) = _state.update { it.copy(referenceDifficulty = value, referencePage = 0) }
-    fun setReferenceImageFilter(value: String) = _state.update { it.copy(referenceImageFilter = value, referencePage = 0) }
+    fun setReferenceChapter(value: String) {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referenceChapter = value, referencePage = 0) }
+    }
+    fun setReferenceType(value: String) {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referenceType = value, referencePage = 0) }
+    }
+    fun setReferenceDifficulty(value: Int?) {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referenceDifficulty = value, referencePage = 0) }
+    }
+    fun setReferenceImageFilter(value: String) {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referenceImageFilter = value, referencePage = 0) }
+    }
     fun setReferenceQuery(value: String) = _state.update { it.copy(referenceQuery = value.take(200), referencePage = 0) }
-    fun setReferencePageSize(value: Int) = _state.update { it.copy(referencePageSize = value.coerceIn(10, 100), referencePage = 0) }
+    fun setReferencePageSize(value: Int) {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referencePageSize = value.coerceIn(10, 100), referencePage = 0) }
+    }
     fun nextReferencePage() {
         _state.update { it.copy(referencePage = (it.referencePage + 1).coerceAtMost(it.referencePages - 1)) }
         loadReferenceQuestionDetails()
@@ -358,39 +392,40 @@ class QuestionBankViewModel(
     /** V360.5 — آیکن فیلتر، همان پنجرهٔ کشویی را برمیگرداند. */
     fun openReferenceFilter() = _state.update { it.copy(referenceResultsOpen = false) }
 
-    /** بستن فیلتر؛ محتوای شاردهای پایه‌های فیلترشده خودکار خوانده می‌شود. */
+    /** V389 — تأیید فیلتر: صفحهٔ اول بلافاصله، بقیهٔ صفحات به‌ترتیب در پس‌زمینه. */
     fun applyReferenceFilter() {
         _state.update { it.copy(referenceResultsOpen = true, referencePage = 0, referenceError = null) }
-        loadReferenceQuestionDetails()
+        startReferenceWarmChain()
     }
 
-    fun loadReferenceQuestionDetails() = viewModelScope.launch {
-        val initial = _state.value
+    /** V389 — بارگذاری جزئیات یک صفحه؛ پایه‌های همان صفحه هم‌زمان خوانده می‌شوند. */
+    private suspend fun loadReferencePageDetails(pageIndex: Int, foreground: Boolean): Boolean {
+        val snapshot = _state.value
         // V369 — فقط پایه‌های همین صفحه؛ قبلاً با «همهٔ پایه‌ها» هر ۱۲ شارد خوانده می‌شد.
-        val pageRows = initial.referencePageRows
+        val pageRows = snapshot.referenceFiltered
+            .drop(pageIndex * snapshot.referencePageSize)
+            .take(snapshot.referencePageSize)
+        if (pageRows.isEmpty()) return true
         val rowsByGrade = pageRows.groupBy { it.grade }
-        val grades = if (initial.referenceGrade == 0) rowsByGrade.keys.sorted()
-            else listOf(initial.referenceGrade)
+        val grades = rowsByGrade.keys.sorted()
         // V370 — شارد صفحه‌ای: «کمبود» یعنی هنوز همهٔ شناسه‌های این صفحه در حافظه نیستند.
         val missing = grades.filter { grade ->
             val have = referenceQuestionCache[grade]
-            val need = if (initial.referenceGrade == 0) rowsByGrade[grade].orEmpty() else pageRows
-            val absent = need.any { have?.containsKey(it.id.toString()) != true }
-            absent && referenceQuestionLoading.add(grade)
+            rowsByGrade[grade].orEmpty().any { have?.containsKey(it.id.toString()) != true }
         }
-        if (missing.isNotEmpty()) _state.update { it.copy(referenceDetailsLoading = true, referenceDetailsError = null) }
+        if (missing.isEmpty()) return true
+        if (foreground) _state.update { it.copy(referenceDetailsLoading = true, referenceDetailsError = null) }
         val failures = mutableListOf<String>()
-        for (grade in missing) {
-            val needIds = (if (initial.referenceGrade == 0) rowsByGrade[grade].orEmpty() else pageRows)
-                .map { it.id }
-            runCatching { referenceRepository.questions(grade, needIds) }
-                .onSuccess { fetched ->
-                    referenceQuestionCache[grade] = referenceQuestionCache[grade].orEmpty() + fetched
-                }
-                .onFailure { failures += safeBankError(it) }
-            referenceQuestionLoading.remove(grade)
+        coroutineScope {
+            missing.map { grade -> async {
+                val needIds = rowsByGrade[grade].orEmpty().map { it.id }
+                runCatching { referenceRepository.questions(grade, needIds) }
+                    .onSuccess { fetched ->
+                        referenceQuestionCache[grade] = referenceQuestionCache[grade].orEmpty() + fetched
+                    }
+                    .onFailure { failures += safeBankError(it) }
+            } }.awaitAll()
         }
-        val now = _state.value
         val details = mutableMapOf<Long, ReferenceBankQuestion>()
         grades.forEach { grade ->
             val shard = referenceQuestionCache[grade].orEmpty()
@@ -401,36 +436,45 @@ class QuestionBankViewModel(
         _state.update {
             it.copy(
                 referenceDetails = it.referenceDetails + details,
-                referenceDetailsLoading = referenceQuestionLoading.isNotEmpty(),
-                referenceDetailsError = failures.firstOrNull()
+                referenceDetailsLoading = if (foreground) false else it.referenceDetailsLoading,
+                referenceDetailsError = if (foreground) failures.firstOrNull() else it.referenceDetailsError
             )
         }
-        prefetchNextReferencePage()
+        return failures.isEmpty()
+    }
+
+    fun loadReferenceQuestionDetails() = viewModelScope.launch {
+        loadReferencePageDetails(pageIndex = _state.value.referencePage, foreground = true)
     }
 
     /**
-     * V370 — صفحهٔ بعد در پس‌زمینه خوانده می‌شود تا دکمهٔ «بعدی» فوری جواب دهد.
-     * فقط حافظهٔ نشست پر می‌شود؛ هیچ حالتی از رابط تغییر نمی‌کند.
+     * V389 — زنجیرهٔ گرم‌شدن: نخست صفحهٔ اول فوری (با جزئیات کامل)، بعد صفحات
+     * بعدی دقیقاً به‌ترتیب و یکی‌یکی در پس‌زمینه خوانده می‌شوند — نه همه با هم.
+     * فقط حافظهٔ نشست پر می‌شود؛ به‌جز پیشرفت، هیچ حالتی از رابط عوض نمی‌شود.
      */
-    private fun prefetchNextReferencePage() {
-        val snapshot = _state.value
-        if (snapshot.referenceGrade != 0) return
-        val rows = snapshot.referenceFiltered
-            .drop((snapshot.referencePage + 1) * snapshot.referencePageSize)
-            .take(snapshot.referencePageSize)
-        if (rows.isEmpty()) return
-        rows.groupBy { it.grade }.forEach { (grade, group) ->
-            val have = referenceQuestionCache[grade].orEmpty()
-            val need = group.map { it.id }
-            if (need.all { have.containsKey(it.toString()) }) return@forEach
-            if (!prefetchingGrades.add(grade)) return@forEach
-            viewModelScope.launch {
-                runCatching { referenceRepository.questions(grade, need) }
-                    .onSuccess { fetched ->
-                        referenceQuestionCache[grade] = referenceQuestionCache[grade].orEmpty() + fetched
-                    }
-                prefetchingGrades.remove(grade)
+    private fun startReferenceWarmChain() {
+        val generation = ++referenceWarmGeneration
+        referenceWarmJob?.cancel()
+        _state.update { it.copy(referenceWarmDone = 0, referenceWarmTotal = 0) }
+        referenceWarmJob = viewModelScope.launch {
+            if (generation != referenceWarmGeneration) return@launch
+            if (!loadReferencePageDetails(pageIndex = 0, foreground = true)) return@launch
+            var nextIndex = 1
+            var done = 0
+            while (true) {
+                if (generation != referenceWarmGeneration) return@launch
+                val totalPages = _state.value.referencePages
+                if (nextIndex >= totalPages) break
+                _state.update { it.copy(referenceWarmTotal = totalPages - 1, referenceWarmDone = done) }
+                if (!loadReferencePageDetails(pageIndex = nextIndex, foreground = false)) {
+                    _state.update { it.copy(referenceWarmTotal = 0, referenceWarmDone = 0) }
+                    return@launch
+                }
+                done++
+                nextIndex++
+                _state.update { it.copy(referenceWarmDone = done) }
             }
+            _state.update { it.copy(referenceWarmTotal = 0, referenceWarmDone = 0) }
         }
     }
 

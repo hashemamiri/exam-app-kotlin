@@ -180,6 +180,14 @@ internal fun ReferenceBankDialog(
                         ) { Icon(Icons.Outlined.Add, contentDescription = "افزودن گروهی به آزمون", tint = MaterialTheme.colorScheme.primary) }
                         if (state.referenceDetailsLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
+                    // V389 — پیشرفت بارگذاری تدریجی صفحات بعدی
+                    if (state.referenceWarmTotal > state.referenceWarmDone) {
+                        Text(
+                            "بارگذاری صفحات بعدی ${state.referenceWarmDone}/${state.referenceWarmTotal} …",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     if (searchOpen) {
                         OutlinedTextField(
                             value = state.referenceQuery,
@@ -389,15 +397,16 @@ private fun ReferenceBankResults(
                                     }
                                 }
                             }
-                        } else if (state.referenceDetailsLoading) {
-                            // V370 — سه نوار اسکلتون به‌جای اسپینر تک‌خانه.
-                            ReferenceBankSkeleton()
                         } else if (row.text.isNotBlank()) {
+                            // V389 — متن فهرست بلافاصله دیده می‌شود؛ جزئیات کامل بعداً جایگزین می‌شود.
                             NativeMathText(
                                 // V363 — برش امن: نه وسط فرمول، نه نصفه‌کلمه.
                                 source = ReferenceBankMedia.displayText(row.text, "", 180),
                                 fontSize = MaterialTheme.typography.bodyMedium.fontSize
                             )
+                        } else if (state.referenceDetailsLoading) {
+                            // V370 — سه نوار اسکلتون فقط برای سطرهای بی‌متن.
+                            ReferenceBankSkeleton()
                         } else {
                             // V363 — سطر بی‌متن: راهنما، نه کارت سفید.
                             Text(
