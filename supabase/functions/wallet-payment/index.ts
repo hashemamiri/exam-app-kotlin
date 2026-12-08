@@ -423,6 +423,67 @@ Deno.serve(async (req) => {
     if (userError || !userData.user) throw publicError('invalid_session', 'نشست ورود معتبر نیست.', 401);
 
     const body = await req.json().catch(() => { throw publicError('invalid_json', 'داده درخواست نامعتبر است.'); });
+
+    // V391 — «بازیابی پرداخت‌های گیرکرده».
+    // چرا: اگر بازگشت درگاه به هر دلیلی انجام نشود (پل مسیر /functions/v1 را نبندد، مرورگر بسته
+    // شود، اینترنت قطع شود) پول از حساب کاربر کم شده ولی کیف پول شارژ نشده است. این شاخه همان
+    // verify رسمی درگاه را برای سفارش‌های بازِ همین کاربر اجرا می‌کند و در صورت موفقیت، موجودی را
+    // با همان RPC اتمیک و idempotent واریز می‌کند. کاربر فقط نشست خودش را می‌تواند بازیابی کند.
+    if (String((body as Record<string, unknown>).action || '') === 'reconcile') {
+      const { data: rows, error: listError } = await service
+        .from('wallet_payment_orders')
+        .select('*')
+        .eq('user_id', userData.user.id)
+        .in('status', ['pending', 'requested', 'verifying'])
+        .not('authority', 'is', null)
+        .gte('created_at', new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString())
+        .order('created_at', { ascending: true })
+        .limit(10);
+      if (listError) throw publicError('reconcile_list_failed', 'بررسی پرداخت‌های در انتظار ناموفق بود.', 500);
+
+      let credited = 0;
+      const results: Array<Record<string, unknown>> = [];
+      for (const row of (rows || []) as Order[]) {
+        if (row.provider === 'sandbox' || !row.authority) {
+          results.push({ order: row.id, ok: false, code: 'skipped' });
+          continue;
+        }
+        try {
+          await service.from('wallet_payment_orders').update({ status: 'verifying' })
+            .eq('id', row.id).in('status', ['pending', 'requested', 'verifying']);
+          const verified = await verifyGateway(row.provider, row, new URLSearchParams());
+          if (!verified.ok) {
+            await service.from('wallet_payment_orders').update({ status: 'requested', error_code: verified.code })
+              .eq('id', row.id).eq('status', 'verifying');
+            results.push({ order: row.id, ok: false, code: verified.code });
+            continue;
+          }
+          const { data: credit, error: creditError } = await service.rpc('native_credit_wallet_payment', {
+            p_order: row.id,
+            p_ref: verified.refId,
+          });
+          if (creditError || credit?.error) {
+            results.push({ order: row.id, ok: false, code: 'credit_failed' });
+            continue;
+          }
+          credited++;
+          results.push({ order: row.id, ok: true, ref: verified.refId, amount_toman: row.amount_toman });
+        } catch {
+          results.push({ order: row.id, ok: false, code: 'exception' });
+        }
+      }
+
+      const { data: wallet } = await service.from('wallets').select('balance')
+        .eq('user_id', userData.user.id).maybeSingle();
+      return json({
+        ok: true,
+        reconciled: results.length,
+        credited,
+        balance: (wallet as { balance?: number } | null)?.balance ?? null,
+        results,
+      });
+    }
+
     const amountToman = validateAmount((body as Record<string, unknown>).amount_toman);
     const provider = safeProvider();
     // V75.0 — بدون کلید اختصاصی، حالت آزمایشی هرگز به شارژ منتهی نمی‌شود.

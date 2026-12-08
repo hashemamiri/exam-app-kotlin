@@ -21,6 +21,17 @@ interface BillingRepository {
 
     /** V286 — هزینهٔ خروجی Word: مبلغ ثابت [WORD_EXPORT_COST_TOMAN] برای هر فایل، جدا از چاپ (native_charge_word_v286). */
     suspend fun chargeWord(examRef: String, operationId: String, title: String, revision: String): Result<PrintChargeResult>
+
+    /**
+     * V391 — بازیابی پرداخت‌های گیرکرده.
+     *
+     * چرا: اگر بازگشت درگاه به مرورگر انجام نشود (پل مسیر تابع را نبندد، کاربر صفحه را ببندد یا
+     * اینترنت قطع شود) پول از حساب کم می‌شود ولی کیف پول شارژ نمی‌شود. این متد از سرور می‌خواهد
+     * سفارش‌های بازِ همین کاربر را با verify رسمی درگاه بررسی و در صورت موفقیت واریز کند.
+     * خروجی: تعداد پرداخت‌هایی که در همین فراخوانی واریز شدند. پیاده‌سازی پیش‌فرض «هیچ» است تا
+     * پیاده‌سازی‌های آزمایشی (fake) بدون تغییر کامپایل شوند.
+     */
+    suspend fun reconcilePendingPayments(): Result<Int> = Result.success(0)
 }
 
 /** V286 — تعرفهٔ هر فایل Word (تومان)؛ همان عدد ثابت تابع سرور. */

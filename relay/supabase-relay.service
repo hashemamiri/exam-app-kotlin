@@ -1,0 +1,26 @@
+[Unit]
+Description=Pل Supabase سامانهٔ آزمون (sb3.onlineexam.ir) — V391
+Documentation=https://onlineexam.ir
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# مسیر نصب فایل پل؛ اگر جای دیگری گذاشتید همان را بنویسید.
+ExecStart=/usr/bin/python3 /opt/exam/supabase_relay.py
+Environment=SUPABASE_UPSTREAM=https://eazwuyrymsvdkwckdpco.supabase.co
+Environment=RELAY_BIND=127.0.0.1
+Environment=RELAY_PORT=8787
+Environment=RELAY_TIMEOUT=30
+# پل هیچ سکرتی ندارد؛ فقط apikey/Authorization خودِ اپ را عبور می‌دهد.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

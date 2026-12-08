@@ -79,6 +79,20 @@ class SupabaseBillingRepository : BillingRepository {
         )
     }
 
+    /**
+     * V391 — بازیابی پرداخت‌های گیرکرده (اقدام action='reconcile' در تابع wallet-payment).
+     *
+     * توجه: خطا اینجا هرگز به کاربر نشان داده نمی‌شود؛ اگر جواب نیامد، فقط یک تلاش بی‌صدا بوده است.
+     * خروجی: تعداد پرداختهایی که در همین فراخوانی واریز شدند.
+     */
+    override suspend fun reconcilePendingPayments(): Result<Int> = runCatching {
+        val raw: JsonObject = SupabaseProvider.client.functions.invoke(
+            "wallet-payment",
+            body = buildJsonObject { put("action", "reconcile") }
+        ).body<JsonObject>()
+        raw["credited"]?.jsonPrimitive?.intOrNull ?: 0
+    }
+
     // V132 — هزینهٔ چاپ: rpc native_charge_print_v1 (همان الگوی native_duplicate_exam_v2).
     override suspend fun chargePrint(examId: String, operationId: String, questionCount: Int, mode: String, content: String): Result<PrintChargeResult> = runCatching {
         /* V202.1 — v2: پرداخت روی سرور ثبت می‌شود؛ همان محتوا در اپ/سایت دوباره کسر نمی‌شود */

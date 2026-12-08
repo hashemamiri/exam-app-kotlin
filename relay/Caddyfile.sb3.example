@@ -1,0 +1,57 @@
+# V391 — طرح «فقط Caddy» برای پل sb3.onlineexam.ir  (توصیه‌شده)
+#
+# چرا این طرح بهتر از سرویس پایتون است:
+#   • WebSocket پروتکل Realtime هم عبور می‌کند (پل پایتون نمی‌تواند).
+#   • بدنهٔ بزرگ (آپلود تصویر/صوت) و دانلود جریانی بدون مصرف حافظه انجام می‌شود.
+#   • یک سرویس کمتر برای نگه‌داری؛ همان Caddy که سایت را سرو می‌کند.
+#
+# نحوهٔ استفاده:
+#   ۱) در فایل /etc/caddy/Caddyfile بلوک فعلی sb3 را پیدا کنید، چیزی شبیه این:
+#
+#          sb3.onlineexam.ir {
+#              reverse_proxy 127.0.0.1:8787
+#          }
+#
+#   ۲) آن بلوک را با بلوک زیر جایگزین کنید (بقیهٔ فایل دست‌نخورده می‌ماند).
+#   ۳) caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+#   ۴) اگر سرویس پایتون هم داشتید: systemctl disable --now supabase-relay
+#
+# نکته: ستاره پس از پیشوند (‎/rest/v1*) هم خودِ مسیر و هم زیرمسیرها را می‌گیرد.
+
+sb3.onlineexam.ir {
+	encode zstd gzip
+
+	# ——— بررسی سلامت پل (برای مانیتورینگ و آزمون دستی) ———
+	handle /health {
+		respond `{"ok":true,"relay":"supabase","mode":"caddy"}` 200 {
+			header Content-Type application/json; charset=utf-8
+			header Cache-Control no-store
+		}
+	}
+
+	# ——— مسیرهای مجاز Supabase (کامل: توابع لبه هم مجاز است) ———
+	# پیش‌تر /functions/v1 جا افتاده بود و همین باعث می‌شد تأیید پرداخت
+	# (wallet-payment) اجرا نشود: پول کم می‌شد ولی کیف پول شارژ نمی‌شد.
+	@allowed path /rest/v1* /auth/v1* /storage/v1* /functions/v1* /realtime/v1*
+	handle @allowed {
+		reverse_proxy https://eazwuyrymsvdkwckdpco.supabase.co {
+			# هدرهای مخصوص Cloudflare/Caddy را پاک می‌کنیم تا Supabase درخواست سالم ببیند.
+			header_up -Cf-Connecting-Ip
+			header_up -Cf-Ipcountry
+			header_up -Cf-Ray
+			header_up -Cf-Visitor
+			header_up -X-Real-Ip
+			header_up -Cdn-Loop
+			# پروتکل TLS و هدر Host خودکار روی دامنهٔ Supabase تنظیم می‌شود؛
+			# تنظیم اضافه‌ای لازم نیست.
+		}
+	}
+
+	# ——— هر مسیر دیگر: همان پاسخ قدیمی، ولی دیگر مسیرهای لازم را نمی‌بندد ———
+	handle {
+		respond `{"ok":false,"error":"path_not_allowed"}` 404 {
+			header Content-Type application/json; charset=utf-8
+			header Cache-Control no-store
+		}
+	}
+}

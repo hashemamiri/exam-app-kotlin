@@ -34,8 +34,18 @@
 </main>
 <script>
   // V335.32e — این صفحه خودش نتیجه را از تابع wallet-payment می‌گیرد (JSON) و فارسی و خوانا نشان می‌دهد.
+  // V391 — چرا چند نشانی: اگر یکی از پل‌ها مسیر /functions/v1 را باز نکند (پاسخ
+  // {"ok":false,"error":"path_not_allowed"})، تأیید پرداخت انجام نمی‌شد و پول از حساب کاربر
+  // کم می‌شد ولی کیف پول شارژ نمی‌شد. اکنون نشانی‌ها یکی‌یکی امتحان می‌شوند و اولین پاسخی که
+  // «وضعیت پرداخت» باشد ملاک است. تأیید روی سرور idempotent است؛ تکرار آن شارژ دوباره نمی‌سازد.
   (function () {
-    var ENDPOINT = 'https://sb3.onlineexam.ir/functions/v1/wallet-payment';
+    var ENDPOINTS = [
+      'https://sb3.onlineexam.ir/functions/v1/wallet-payment',
+      'https://relay2.onlineexam.ir/functions/v1/wallet-payment',
+      'https://exam-relay-onlineexam.netlify.app/functions/v1/wallet-payment',
+      'https://eazwuyrymsvdkwckdpco.supabase.co/functions/v1/wallet-payment'
+    ];
+    var ENDPOINT = ENDPOINTS[0];
     var search = window.location.search || '';
     var card = document.getElementById('card');
 
@@ -62,24 +72,61 @@
       window.__target = target;
     }
 
+    // V391 — یک پاسخ «وضعیت پرداخت» است اگر بدنهٔ JSON با کلید ok و پیام فارسی باشد؛
+    // پاسخ پل (path_not_allowed) یا صفحهٔ HTML نباید بررسی را متوقف کند.
+    function isWalletAnswer(d) {
+      return !!d && typeof d === 'object' && typeof d.ok === 'boolean' &&
+             (typeof d.message === 'string' ? d.message.length > 0 : false);
+    }
+
+    function queryUrl(base) {
+      return base + (search ? search + '&format=json' : '?action=verify&format=json');
+    }
+
+    function tryEndpoint(base, timeoutMs) {
+      var url = queryUrl(base);
+      var ctl = new AbortController();
+      var tid = setTimeout(function () { ctl.abort(); }, timeoutMs);
+      return fetch(url, {cache: 'no-store', signal: ctl.signal})
+        .then(function (r) {
+          return r.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) {}
+            return {status: r.status, data: data};
+          });
+        })
+        .then(function (res) {
+          clearTimeout(tid);
+          if (isWalletAnswer(res.data)) return res.data;
+          throw new Error('relay:' + (res.data && res.data.error ? res.data.error : 'http_' + res.status));
+        }, function (e) {
+          clearTimeout(tid);
+          throw e;
+        });
+    }
+
     function load() {
       card.innerHTML = '<div class="spin"></div><h1>در حال بررسی پرداخت…</h1>' +
                        '<p class="msg">چند لحظه صبر کنید؛ نتیجهٔ پرداخت از درگاه گرفته می‌شود.</p>';
-      var url = ENDPOINT + (search ? search + '&format=json' : '?action=verify&format=json');
-      window.__target = url;
-      var ctl = new AbortController();
-      var tid = setTimeout(function () { ctl.abort(); }, 20000);
-      fetch(url, {cache: 'no-store', signal: ctl.signal})
-        .then(function (r) { return r.json().catch(function () { return {ok: false, message: 'پاسخ سرور خوانا نبود.'}; }); })
-        .then(function (d) {
-          clearTimeout(tid);
-          render(!!d.ok, d.message || 'نتیجه‌ای برنگشت.', d.ref || '', null);
-        })
-        .catch(function (e) {
-          clearTimeout(tid);
-          render(false, 'ارتباط با سرور برقرار نشد (' + (e && e.name ? e.name : 'network') + ').',
-                 '', 'اینترنت را بررسی کنید و دکمهٔ «بررسی دوباره» را بزنید. اگر مبلغی کم شده، برداشت نمی‌شود.');
-        });
+      window.__target = queryUrl(ENDPOINTS[0]);
+      var lastError = '';
+      var i = 0;
+      function next() {
+        if (i >= ENDPOINTS.length) {
+          render(false, 'ارتباط با سرور برقرار نشد (' + (lastError || 'network') + ').',
+                 '', 'اینترنت را بررسی کنید و دکمهٔ «بررسی دوباره» را بزنید. اگر مبلغی از حساب شما کم شده، همین پرداخت در فهرست «در انتظار» می‌ماند و با دکمهٔ بررسی دوباره یا تماس با پشتیبانی شارژ می‌شود.');
+          return;
+        }
+        var base = ENDPOINTS[i++];
+        window.__target = queryUrl(base);
+        tryEndpoint(base, 12000)
+          .then(function (d) { render(!!d.ok, d.message || 'نتیجه‌ای برنگشت.', d.ref || '', null); })
+          .catch(function (e) {
+            lastError = (e && e.message ? e.message : 'network');
+            next();
+          });
+      }
+      next();
     }
 
     load();

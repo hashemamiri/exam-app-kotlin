@@ -46,8 +46,20 @@ class BillingViewModel(
         // V212 — کیف پول قبلی فوراً نشان داده می‌شود؛ موجودی تازه در پس‌زمینه جایگزین می‌شود.
         val cached = SessionCache.get<WalletSnapshot>(CACHE_WALLET)
         _state.update { it.copy(loading = cached == null, wallet = cached ?: it.wallet, error = null, message = null) }
+        // V391 — پیش از خواندن موجودی، پرداخت‌های گیرکرده (پول کم‌شده و واریزنشده) بازیابی می‌شود؛
+        // خطا نادیده گرفته می‌شود تا باز شدن کیف پول هرگز به این مرحله گره نخورد.
+        val reconciled = repository.reconcilePendingPayments().getOrDefault(0)
         repository.wallet()
-            .onSuccess { wallet -> SessionCache.put(CACHE_WALLET, wallet); _state.update { it.copy(loading = false, wallet = wallet) } }
+            .onSuccess { wallet ->
+                SessionCache.put(CACHE_WALLET, wallet)
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        wallet = wallet,
+                        message = if (reconciled > 0 && !it.startingPayment) RECONCILED_MESSAGE else it.message
+                    )
+                }
+            }
             .onFailure { error -> _state.update { it.copy(loading = false, error = if (cached == null) safeBillingError(error) else null) } }
     }
 
@@ -103,5 +115,8 @@ class BillingViewModel(
 }
 
 private const val CACHE_WALLET = "billing.wallet" // V212
+
+/** V391 — پیام وقتی پرداخت گیرکرده در همین بازخوانی واریز شد. */
+private const val RECONCILED_MESSAGE = "پرداخت در انتظار شما پیدا و به کیف پول واریز شد."
 
 private fun safeBillingError(error: Throwable): String = UserFacingError.of(error, "عملیات کیف پول ناموفق بود.") // V209 — بدون متن فنی
