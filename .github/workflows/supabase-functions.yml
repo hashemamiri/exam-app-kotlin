@@ -1,0 +1,84 @@
+name: استقرار تابع پرداخت
+# V392 — چرا این workflow اضافه شد:
+# پیش از این هیچ گامی برای «supabase functions deploy» وجود نداشت و استقرار تابع
+# wallet-payment دستی انجام می‌شد. نتیجه: نسخهٔ روی Supabase از ۲۶ اکتبر مانده بود و
+# شاخهٔ V391 («reconcile» و پاسخ JSON برای صفحهٔ بازگشت) روی سرور نبود؛ یعنی کد مخزن و
+# کد اجراشده یکی نبودند و تشخیص باگ گمراه‌کننده می‌شد.
+# از این پس هر push روی main که supabase/functions/ را تغییر دهد، تابع را خودکار مستقر
+# می‌کند و یک آزمون دود می‌گیرد.
+#
+# پیش‌نیاز (یک‌بار): ساختن Access Token در Supabase و گذاشتنش در Secrets گیت‌هاب
+#   Supabase → Account → Access Tokens → Generate new token
+#   GitHub → Settings → Secrets and variables → Actions → New repository secret
+#   نام: SUPABASE_ACCESS_TOKEN
+# اگر این سکرت تنظیم نشده باشد، workflow با هشدار (نه خطا) رد می‌شود.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/supabase-functions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-functions-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # نگه‌داشتن نسخه ثابت: در CLI نسخهٔ ۳ پرچم‌ها عوض شده‌اند
+          # (--project-ref حذف و --remote=<ref> جایش آمده) و نسخهٔ «latest» می‌تواند
+          # ناگهان workflow را بشکند. این نسخه با آزمون محلی تأیید شده است.
+          version: 3.5.0
+
+      - name: بررسی وجود توکن
+        id: token
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::سکرت SUPABASE_ACCESS_TOKEN تنظیم نشده است؛ استقرار انجام نشد."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: استقرار wallet-payment
+        if: steps.token.outputs.skip != 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          # --remote: پروژهٔ هدف بدون نیاز به «supabase link»
+          # --no-verify-jwt: بازگشت بانک بدون توکن کاربر می‌آید و باید بی‌توکن بپذیرد
+          # --use-api: بسته‌بندی سمت Supabase (بدون نیاز به Docker)
+          # --yes: در CI ترمینالی وجود ندارد و بدون این پرچم کار متوقف می‌شود
+          supabase functions deploy wallet-payment \
+            --remote=eazwuyrymsvdkwckdpco \
+            --no-verify-jwt \
+            --use-api \
+            --yes
+
+      - name: آزمون دود (پاسخ JSON صفحهٔ بازگشت)
+        if: steps.token.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          sleep 5
+          code=$(curl -s -o /tmp/smoke.json -w '%{http_code}' \
+            'https://eazwuyrymsvdkwckdpco.supabase.co/functions/v1/wallet-payment?action=verify&format=json')
+          echo "HTTP $code"
+          cat /tmp/smoke.json; echo
+          # پاسخ درست: JSON فارسی با کد ۴۰۰ (چون پارامتر بازگشت ندارد).
+          # اگر ۴۰۱/۵۰۲ بود، استقرار یا verify_jwt مشکل دارد؛ اگر HTML بود، نسخهٔ قدیمی روی سرور است.
+          test "$code" = "400"
+          grep -q '"ok"' /tmp/smoke.json
