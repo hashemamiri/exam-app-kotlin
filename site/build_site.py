@@ -26,7 +26,10 @@ ASSETS = os.path.join(ROOT, "app", "src", "main", "assets")
 PRINT = os.path.join(ASSETS, "print")
 WEB = os.path.join(PRINT, "web")
 SITE = os.path.join(ROOT, "site")
-ATLAS_BASE = "https://raw.githubusercontent.com/hashemamiri/exam-app-kotlin/main/app/src/main/assets/figure_atlas/"
+# V392 — تصاویر اطلس از خودِ سایت سرو می‌شوند، نه از raw.githubusercontent.
+# چرا: وابستگی زمان‌اجرا به «عمومی بودن مخزن» بود؛ با private شدن مخزن همهٔ تصاویر ۴۰۴ می‌شدند.
+# فایل‌ها در site.yml به site_out/figure_atlas کپی می‌شوند و همان مسیر مطلق اینجا استفاده می‌شود.
+ATLAS_BASE = "/figure_atlas/"
 SUPABASE_URL = "https://eazwuyrymsvdkwckdpco.supabase.co"
 
 
