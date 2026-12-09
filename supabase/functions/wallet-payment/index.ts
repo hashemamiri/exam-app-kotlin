@@ -208,6 +208,31 @@ function validateAmount(raw: unknown): number {
   return amount;
 }
 
+
+/**
+ * V395.2 — گذر از دامنهٔ خودمان برای پرداخت.
+ * چرا؟ زرین‌پال/شاپرک می‌خواهند «ارجاع‌دهنده» (Referrer) با دامنهٔ ثبت‌شدهٔ درگاه یکی باشد.
+ * اپ که لینک StartPay را مستقیم باز می‌کند، Referrer خالی می‌ماند و زرین‌پال صفحهٔ
+ * «دسترسی از این دامنه مجاز نمی‌باشد» را نشان می‌دهد (وب سالم بود چون از صفحهٔ سایت می‌رفت).
+ * راه‌حل رسمی: یک صفحهٔ واسط وب روی دامنهٔ پذیرنده. اپ این صفحه را باز می‌کند و صفحه،
+ * کاربر را به درگاه می‌فرستد؛ در نتیجه Referrer درست می‌شود.
+ * PAY_HOP_BASE (اختیاری) اگر تنظیم شود بر دامنهٔ callback مقدم است.
+ */
+function hopUrl(gatewayUrl: string, callback: string): string {
+  const explicit = cleanUrl('PAY_HOP_BASE', env('PAY_HOP_BASE'));
+  let base = explicit;
+  if (!base) {
+    try {
+      base = new URL(callback).origin;
+    } catch {
+      base = '';
+    }
+  }
+  if (!base) return gatewayUrl;
+  const hop = base.replace(/\/+$/, '') + '/pay-go.html';
+  return `${hop}?u=${encodeURIComponent(gatewayUrl)}`;
+}
+
 async function requestGateway(provider: Provider, order: Order, callback: string): Promise<GatewayResult> {
   if (provider === 'sandbox') {
     const authority = `SB-${order.id}-${crypto.randomUUID()}`;
@@ -231,7 +256,8 @@ async function requestGateway(provider: Provider, order: Order, callback: string
     const body = await response.json().catch(() => ({}));
     if (response.ok && body?.data?.code === 100 && typeof body?.data?.authority === 'string') {
       const authority = body.data.authority;
-      return { ok: true, authority, url: `https://payment.zarinpal.com/pg/StartPay/${authority}` };
+      const startPay = `https://payment.zarinpal.com/pg/StartPay/${authority}`;
+      return { ok: true, authority, url: hopUrl(startPay, callback) };
     }
     return { ok: false, code: `zarinpal_${body?.errors?.code || response.status}`, message: 'اتصال به زرین‌پال ناموفق بود.' };
   }
