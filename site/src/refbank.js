@@ -319,9 +319,12 @@
   var G10_CHEM_REVISION = 'chem1-g10-bf6df238de00adf7-v1';
   var G10_HUMANITIES_REVISION = 'humanities-2d54f212b684d5c3-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
+  /* V401 — بانک تاریخ (۱) ایران و جهان باستان (۱۰۷۴۰۵+): کلید کش شارد را عوض می‌کند
+     تا IndexedDB هفت‌روزهٔ مرورگر، idx/کاتالوگ قدیمیِ بدون شناسه‌های تاریخ را سرو نکند. */
+  var G10_TARIH_REVISION = 'tarih-g10-6d7e302c6a7caec-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا

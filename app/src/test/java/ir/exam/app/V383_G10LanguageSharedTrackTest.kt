@@ -15,7 +15,7 @@ class V383_G10LanguageSharedTrackTest {
     )
     @Test fun cacheRefreshTargetsOnlyGrade10BankFiles() {
         for (path in listOf("catalog/g10.json", "catalog/g10-s1.json", "catalog/g10-s2.json", "questions/g10.json", "questions/g10.idx.json", "questions/g10.p209.json")) {
-            assertTrue(ReferenceBankContract.shardUrl(path).endsWith("&r=languages-6aa123f7d2a886de-v1"))
+            assertTrue(ReferenceBankContract.shardUrl(path).contains("&r=languages-6aa123f7d2a886de-v1"))
         }
         for (path in listOf("catalog/g1.json", "catalog/g11.json", "questions/g9.json", "questions/g100.json", "images/g10.webp")) {
             assertEquals(path + "?v=" + ReferenceBankContract.SHARD_VERSION, ReferenceBankContract.shardUrl(path))

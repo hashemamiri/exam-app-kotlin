@@ -28,7 +28,7 @@ function node(){return {appendChild(){},addEventListener(){},remove(){},setAttri
 source=source.replace('  root.RefBank = {','  root.__cacheTest={key:shardCacheKey,url:url};\n  root.RefBank = {');
 const window={ExamSite:{el:node,fa:String,esc:String,toast(){}}};const document={body:node(),addEventListener(){}};
 vm.runInNewContext(source,{window,document,console,Promise,setTimeout,clearTimeout,URL});
-for(const p of ['catalog/g10.json','catalog/g10-s1.json','catalog/g10-s2.json','questions/g10.json','questions/g10.idx.json','questions/g10.p209.json']){ok(window.__cacheTest.key(p).endsWith('&r=languages-6aa123f7d2a886de-v1'),'new G10 cache key');ok(window.__cacheTest.url(p).endsWith(window.__cacheTest.key(p)),'network and IDB keys consistent');}
+for(const p of ['catalog/g10.json','catalog/g10-s1.json','catalog/g10-s2.json','questions/g10.json','questions/g10.idx.json','questions/g10.p209.json']){ok(window.__cacheTest.key(p).includes('&r=languages-6aa123f7d2a886de-v1')&&window.__cacheTest.key(p).endsWith('&t=tarih-g10-6d7e302c6a7caec-v1'),'new G10 cache key with tarih revision');ok(window.__cacheTest.url(p).endsWith(window.__cacheTest.key(p)),'network and IDB keys consistent');}
 for(const p of ['catalog/g1.json','catalog/g11.json','questions/g9.json','questions/g100.json','images/g10.webp'])ok(!window.__cacheTest.key(p).includes('&r='),'other grade cache keys unchanged');
 if(source.includes('var IDB_NAME'))ok(source.includes('var key = shardCacheKey(path);'),'IDB must use the new key without cache deletion');
 window.RefBank.open({});let ui=window.__ui;

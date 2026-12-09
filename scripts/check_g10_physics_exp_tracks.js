@@ -59,7 +59,7 @@ for(const name of ['catalog/g10.json','catalog/g10-s4.json','questions/g10.idx.j
   const key=c.key(name);
   ok(key.includes('&m=math1-g10-6d8216b2f527b521-v1'),'experimental G10 refresh');
   ok(key.includes('&h=humanities-2d54f212b684d5c3-v1'),'old humanities kept');
-  ok(key.endsWith('&r=languages-6aa123f7d2a886de-v1'),'old language kept');
+  ok(key.includes('&r=languages-6aa123f7d2a886de-v1'),'old language kept');
 }
 for(const name of ['catalog/g1.json','questions/g11.json','images/g10.png'])ok(!c.key(name).includes('&m='),'other grade untouched');
 console.log(JSON.stringify({status:'PASS',checks,experimental_rows:14849,prospective_total:65312,option_html_payload:true,network_calls:0}));
