@@ -178,6 +178,26 @@ class SupabaseBillingRepository : BillingRepository {
         )
     }
 
+    /**
+     * V395.3 — آیا این نشانی، «صفحهٔ واسط پرداخت» روی دامنهٔ خودمان است؟ (…/pay-go.html?u=<درگاه>)
+     *
+     * چرا؟ زرین‌پال (به الزام شاپرک) «ارجاع‌دهنده» (Referrer) را با دامنهٔ ثبت‌شدهٔ درگاه مقایسه
+     * می‌کند. اگر اپ مستقیم نشانی StartPay را باز کند، مرورگر هیچ ارجاع‌دهنده‌ای نمی‌فرستد و
+     * پرداخت با پیام «دسترسی از این دامنه مجاز نمی‌باشد» رد می‌شود. پس تابع پرداخت، نشانی را از
+     * صفحهٔ سبک روی دامنهٔ خودمان عبور می‌دهد و این‌جا فقط بررسی می‌کنیم که مقصد آن پارامتر
+     * دقیقاً یک نشانی https روی میزبان رسمی زرین‌پال باشد (وگرنه مسیر دلخواه باز می‌شد).
+     */
+    private fun isHopGatewayUri(uri: URI): Boolean {
+        if (!uri.path.orEmpty().endsWith("/pay-go.html")) return false
+        val query = uri.rawQuery ?: return false
+        val raw = query.split('&').firstOrNull { it.startsWith("u=") }?.substring(2) ?: return false
+        val target = runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrNull() ?: return false
+        val inner = runCatching { URI(target) }.getOrNull() ?: return false
+        val innerHost = inner.host?.lowercase() ?: return false
+        return inner.scheme.equals("https", true) &&
+            (innerHost == "payment.zarinpal.com" || innerHost == "sandbox.zarinpal.com")
+    }
+
     private fun requireSafeCheckoutUrl(value: String) {
         val uri = runCatching { URI(value) }.getOrNull() ?: error("نشانی درگاه معتبر نیست.")
         require(uri.scheme.equals("https", true)) { "درگاه پرداخت باید از اتصال امن استفاده کند." }
@@ -185,8 +205,11 @@ class SupabaseBillingRepository : BillingRepository {
         val supabaseHost = runCatching { URI(BuildConfig.SUPABASE_URL).host?.lowercase() }.getOrNull()
         // V335.32 — درگاه زیبال (gateway.zibal.ir) هم مجاز است؛ نشانی شروع پرداخت آن
         // https://gateway.zibal.ir/start/<trackId> است و پرداخت از پل ایرانی ما ساخته می‌شود.
+        // V395.3 — صفحهٔ واسط پرداخت روی دامنهٔ خودمان (…/pay-go.html?u=<درگاه>) هم مجاز است؛
+        // زرین‌پال/شاپرک «ارجاع‌دهنده» را با دامنهٔ ثبت‌شده مقایسه می‌کنند و اپ باید اول از این
+        // صفحهٔ وب رد شود (وگرنه Referrer خالی می‌ماند و درگاه پرداخت را رد می‌کند).
         val allowed = host == "payment.zarinpal.com" || host == "gateway.zibal.ir" ||
-            host.endsWith(".idpay.ir") || host == "idpay.ir" || host == supabaseHost
+            host.endsWith(".idpay.ir") || host == "idpay.ir" || host == supabaseHost || isHopGatewayUri(uri)
         require(allowed) { "نشانی درگاه در فهرست مجاز نیست." }
     }
 }
