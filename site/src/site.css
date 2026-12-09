@@ -2693,3 +2693,11 @@ body.st-in-exam-mode .nc-bell{display:none!important}
   .ref-filter-head .btn.sm{padding:6px 8px}
   .ref-card-meta{font-size:11px}
 }
+
+/* V395 — پنجرهٔ انتخاب درگاه پرداخت (کارت شارژ کیف پول) */
+.gw-modal{max-width:420px}
+.gw-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.gw-tile{display:flex;align-items:center;gap:10px;flex:1 1 150px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font:inherit;color:inherit}
+.gw-tile:hover{border-color:#2B45E0;box-shadow:0 4px 14px rgba(43,69,224,.14)}
+.gw-ico{display:inline-flex;width:34px;height:34px;flex:0 0 34px}
+.gw-name{font-weight:700;font-size:14px}

@@ -62,13 +62,18 @@ class V394_PaymentProviderChoiceTest {
         assertTrue("انتخاب درگاه در ViewModel", "fun selectProvider(" in viewModel)
         assertTrue("پیام انتخاب نکردن درگاه", "ابتدا درگاه پرداخت را انتخاب کنید." in viewModel)
         assertTrue("چیپ انتخاب درگاه", "viewModel.selectProvider(provider.id)" in screen)
-        assertTrue("راهنمای انتخاب", "یکی از درگاه‌های بالا را انتخاب کنید." in screen)
+        assertTrue("پنجرهٔ انتخاب درگاه", "GatewayPickerDialog(" in screen)
+        assertTrue("عنوان پنجرهٔ انتخاب", "درگاه پرداخت را انتخاب کنید" in screen)
+        assertTrue("آیکن درگاه", "GatewayMark(provider.id)" in screen)
+        assertTrue("آیکن برداری زرین‌پال", "R.drawable.ic_gw_zarinpal" in screen)
+        assertTrue("آیکن برداری زیبال", "R.drawable.ic_gw_zibal" in screen)
     }
 
     @Test
     fun `site offers the same choice`() {
         assertTrue("اکشن providers در سایت", "action: 'providers'" in admin)
         assertTrue("فرستادن درگاه انتخاب‌شده", "provider: chosenProvider" in admin)
-        assertTrue("پیام انتخاب نکردن درگاه در سایت", "ابتدا درگاه پرداخت را انتخاب کنید." in admin)
+        assertTrue("پنجرهٔ انتخاب درگاه در سایت", "gatewayChooser(provList)" in admin)
+        assertTrue("آیکن درگاه در سایت", "gatewayIcon(" in admin)
     }
 }

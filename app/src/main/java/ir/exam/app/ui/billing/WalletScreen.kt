@@ -50,7 +50,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.exam.app.core.calendar.JalaliCalendar
 import ir.exam.app.core.calendar.PersianDigits
+import ir.exam.app.R
+import ir.exam.app.domain.model.PaymentProvider
 import ir.exam.app.domain.model.WalletRules
 import ir.exam.app.domain.model.WalletTransaction
 import ir.exam.app.ui.app.Design69Icons
@@ -189,35 +194,29 @@ fun WalletScreen(refreshKey: Int = 0) {
                             )
                         }
                     }
-                    // V394 — انتخاب درگاه پرداخت (زرین‌پال / زیبال). اگر سرور فقط یک درگاه داشته
-                    // باشد این بخش پنهان می‌ماند و همان درگاه پیش‌فرض کار می‌کند.
-                    if (state.providers.size > 1) {
-                        Text("درگاه پرداخت", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.providers.forEach { provider ->
-                                FilterChip(
-                                    selected = state.selectedProvider == provider.id,
-                                    onClick = { viewModel.selectProvider(provider.id) },
-                                    label = { Text(provider.label) }
-                                )
-                            }
-                        }
-                        if (state.selectedProvider == null) {
-                            Text(
-                                "برای ادامه، یکی از درگاه‌های بالا را انتخاب کنید.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    // V395 — چیدمان تازه (خواستهٔ محصول): چیپ‌های همیشه‌روی‌صفحه حذف شدند و
+                    // پنجرهٔ انتخاب درگاه با آیکن، بعد از زدن دکمهٔ پرداخت باز می‌شود.
+                    var pickerOpen by remember { mutableStateOf(false) }
                     Button(
-                        onClick = viewModel::startPayment,
-                        enabled = !state.startingPayment && state.wallet != null &&
-                            (state.providers.size <= 1 || state.selectedProvider != null),
+                        onClick = {
+                            if (state.providers.size > 1) pickerOpen = true else viewModel.startPayment()
+                        },
+                        enabled = !state.startingPayment && state.wallet != null,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (state.startingPayment) CircularProgressIndicator(Modifier.padding(end = 8.dp))
                         Text(if (state.startingPayment) "در حال ساخت سفارش..." else "ساخت سفارش پرداخت")
+                    }
+                    if (pickerOpen) {
+                        GatewayPickerDialog(
+                            providers = state.providers,
+                            onPick = { provider ->
+                                pickerOpen = false
+                                viewModel.selectProvider(provider.id)
+                                viewModel.startPayment()
+                            },
+                            onDismiss = { pickerOpen = false }
+                        )
                     }
                     state.payment?.checkoutUrl?.let { checkoutUrl ->
                         Button(
@@ -345,5 +344,66 @@ private fun TariffDialog(onDismiss: () -> Unit) {
                 }
             }
         }
+    )
+}
+
+// V395 — آیکن رسمی هر درگاه: تصویر برداری (VectorDrawable) داخل کاشی روشن.
+// چرا برداری و نه عکس؟ در هر اندازه‌ای (۴۰dp تا ۹۶dp) تمیز می‌ماند و حجم اپ را بالا نمی‌برد.
+@Composable
+private fun GatewayMark(providerId: String, modifier: Modifier = Modifier) {
+    val zarinpal = providerId == "zarinpal"
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (zarinpal) Color(0xFFF4F6FA) else Color(0xFFF1F4FF)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(
+                if (zarinpal) R.drawable.ic_gw_zarinpal else R.drawable.ic_gw_zibal
+            ),
+            contentDescription = if (zarinpal) "زرین‌پال" else "زیبال",
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+// V395 — پنجرهٔ انتخاب درگاه: با زدن دکمهٔ پرداخت باز می‌شود؛ انتخاب کاربر سفارش را می‌سازد.
+@Composable
+private fun GatewayPickerDialog(
+    providers: List<PaymentProvider>,
+    onPick: (PaymentProvider) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("درگاه پرداخت را انتخاب کنید", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                providers.forEach { provider ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onPick(provider) }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GatewayMark(provider.id)
+                        Spacer(Modifier.size(10.dp))
+                        Text(provider.label, fontWeight = FontWeight.Bold)
+                    }
+                }
+                // V395 — این جمله یک بار زیر هر دو گزینه می‌آید (مثل نسخهٔ وب)، نه زیر هر درگاه.
+                Text(
+                    "پرداخت امن با کارت‌های عضو شتاب",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, start = 10.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
 }

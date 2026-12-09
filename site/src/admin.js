@@ -1079,30 +1079,53 @@
     try { var sp = Number(sessionStorage.getItem('lp-selected-pkg')); if (sp >= MIN_TOP_UP) initVal = sp; sessionStorage.removeItem('lp-selected-pkg'); sessionStorage.removeItem('lp-selected-pkg-title'); } catch (e) {}
     var amt = el('input', {type: 'number', step: STEP, min: MIN_TOP_UP, value: initVal, style: 'direction:ltr'});
     var msg = el('div');
-    /* V394 — انتخاب درگاه پرداخت (زرین‌پال / زیبال). فهرست از سرور می‌آید و تا کاربر یکی را
-       انتخاب نکند، دکمهٔ پرداخت خطا می‌دهد (تصمیم محصول: هیچ درگاهی پیش‌فرض انتخاب نشود).
-       اگر سرور فقط یک درگاه داشته باشد، این ردیف پنهان می‌ماند و همان درگاه پیش‌فرض کار می‌کند. */
+    /* V395 — انتخاب درگاه پرداخت (زرین‌پال / زیبال) با آیکن: پنجرهٔ انتخاب بعد از زدن دکمهٔ
+       «رفتن به درگاه امن» باز می‌شود. فهرست از سرور می‌آید؛ اگر فقط یک درگاه باشد پنجره باز
+       نمی‌شود و همان درگاه استفاده می‌شود. */
     var chosenProvider = null;
-    var provRow = el('div', {class: 'row topup-providers', style: 'flex-wrap:wrap;gap:6px'});
-    var provHint = el('div', {class: 'muted', style: 'font-size:12px', text: 'درگاه پرداخت را انتخاب کنید.'});
+    var provList = [];
     (async function () {
       try {
         var pr = await S.http('/functions/v1/wallet-payment', {method: 'POST', body: {action: 'providers'}});
-        var list = (pr && pr.providers) || [];
-        if (list.length < 2) { provRow.remove(); provHint.remove(); return; }
-        list.forEach(function (p) {
-          var b = el('button', {class: 'chip topup-provider', type: 'button', text: p.label || p.id, onclick: function () {
-            chosenProvider = p.id;
-            provRow.querySelectorAll('.topup-provider').forEach(function (x) { x.classList.toggle('on', x === b); });
-            provHint.textContent = 'درگاه انتخاب‌شده: ' + (p.label || p.id);
-          }});
-          provRow.appendChild(b);
-        });
-      } catch (e) { provRow.remove(); provHint.remove(); }
+        provList = (pr && pr.providers) || [];
+      } catch (e) { provList = []; }
     })();
+    /* V395 — نشان رسمی دو درگاه به‌صورت SVG درون‌خطی (بدون فایل تصویری؛ از لوگوی رسمی
+       برداری شده، بوم ۱۰۰×۱۰۰ با نقش‌مایهٔ ۸۸×۸۸). */
+    var GW_PATHS = {
+      zarinpal: '<path d="M 50.00 9.54 L 88.89 9.54 Q 93.61 9.54 93.61 15.04 L 63.75 88.11 Q 62.18 90.86 57.07 90.86 L 23.68 90.86 Q 17.39 90.86 17.39 84.96 L 26.04 60.61 L 27.17 58.29 M 27.17 58.29 C 34.71 59.14 42.22 56.51 47.59 51.15 C 52.96 45.80 55.59 38.29 54.76 30.75 Q 53.14 18.96 48.04 12.68 Q 45.68 11.11 50.00 9.54 Z" fill="#FDD20A"/><path d="M 29.96 9.54 C 43.20 9.54 53.93 20.26 53.93 33.50 C 53.93 46.74 43.20 57.46 29.96 57.46 C 16.73 57.46 6.00 46.74 6.00 33.50 C 6.00 20.26 16.73 9.54 29.96 9.54 Z" fill="#0A33FF"/><path d="M 44.03 14.10 C 49.73 18.23 53.33 24.66 53.86 31.68 C 54.39 38.70 51.81 45.60 46.81 50.55 C 41.80 55.50 34.87 57.99 27.86 57.37 L 44.38 13.62 Z" fill="#0A28C8"/>',
+      zibal: '<path d="M 59.33 17.63 Q 62.22 14.73 65.12 17.63 L 68.41 20.91 Q 71.30 23.81 68.41 26.70 L 60.23 34.88 Q 57.33 37.78 54.44 34.88 L 51.15 31.59 Q 48.25 28.70 51.15 25.80 Z" fill="#0000B8"/><path d="M 29.74 28.36 Q 33.59 24.51 37.44 28.36 L 48.25 39.17 Q 52.10 43.02 48.25 46.86 L 28.01 67.10 Q 24.16 70.95 20.31 67.10 L 9.50 56.29 Q 5.65 52.44 9.50 48.60 Z" fill="#0000B8"/><path d="M 72.77 32.82 Q 76.19 29.40 79.61 32.82 L 91.28 44.49 Q 94.70 47.90 91.28 51.32 L 70.18 72.42 Q 66.76 75.84 63.34 72.42 L 51.67 60.75 Q 48.25 57.33 51.67 53.92 Z" fill="#0000B8"/><path d="M 41.08 64.50 Q 43.02 62.57 44.95 64.50 L 50.16 69.72 Q 52.10 71.65 50.16 73.58 L 40.41 83.34 Q 38.48 85.27 36.55 83.34 L 31.33 78.12 Q 29.40 76.19 31.33 74.26 Z" fill="#0000B8"/>'
+    };
+    function gatewayIcon(id) {
+      var tile = id === 'zibal' ? '#F1F4FF' : '#F4F6FA';
+      var body = GW_PATHS[id];
+      if (!body) body = '<path d="M 42 42 L 58 42 L 58 58 L 42 58 Z" fill="#7A8494"/>';
+      return '<svg viewBox="0 0 34 34" width="34" height="34" aria-hidden="true">' +
+        '<rect width="34" height="34" rx="10" fill="' + tile + '"/>' +
+        '<g transform="translate(3.2 3.2) scale(0.276)">' + body + '</g></svg>';
+    }
+    function gatewayChooser(list) {
+      return new Promise(function (resolve) {
+        var bg = el('div', {class: 'modal-bg gw-scrim'});
+        var tiles = list.map(function (p) {
+          return el('button', {class: 'gw-tile', type: 'button', onclick: function () { bg.remove(); resolve(p.id); }}, [
+            el('span', {class: 'gw-ico', html: gatewayIcon(p.id)}),
+            el('span', {class: 'gw-name', text: p.label || p.id})
+          ]);
+        });
+        var m = el('div', {class: 'modal gw-modal'}, [
+          el('div', {class: 'tariff-head'}, [el('h2', {text: 'درگاه پرداخت را انتخاب کنید'}),
+            el('button', {class: 'x', text: '✕', 'aria-label': 'بستن', onclick: function () { bg.remove(); resolve(null); }})]),
+          el('div', {class: 'gw-list'}, tiles),
+          el('div', {class: 'muted', style: 'font-size:12px;margin-top:8px', text: 'پرداخت امن با کارت‌های عضو شتاب'})
+        ]);
+        bg.appendChild(m);
+        bg.addEventListener('click', function (e) { if (e.target === bg) { bg.remove(); resolve(null); } });
+        document.body.appendChild(bg);
+      });
+    }
     var card = el('div', {class: 'card topup-card', style: 'margin-top:16px'}, [el('h3', {text: '💳 شارژ امن کیف پول'}), /* V246 — تعرفه‌ها به پنجرهٔ کارت موجودی رفت */
       /* V243 — چیدمان جمع‌وجور: چیپ‌های مبلغ (انتخاب‌شده رنگی) + فیلد کوتاه + دکمهٔ معمولی در یک ردیف */
-      provRow, provHint,
       el('div', {class: 'row topup-chips'}, [100000, 200000, 500000, 1000000].map(function (v) { var b = el('button', {class: 'chip topup-chip' + (num(amt.value) === v ? ' on' : ''), type: 'button', text: S.money(v), onclick: function () { amt.value = v; card.querySelectorAll('.topup-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); }}); return b; })),
       el('div', {class: 'row topup-row'}, [el('label', {class: 'topup-lbl', text: 'مبلغ (تومان)'}), amt, el('button', {class: 'btn topup-go', text: 'رفتن به درگاه امن', onclick: async function () {
         var a = num(en(amt.value)); msg.innerHTML = '';
@@ -1110,7 +1133,11 @@
           if (a < MIN_TOP_UP) throw new Error('حداقل شارژ ۱۰۰٬۰۰۰ تومان است.');
           if (a % STEP !== 0) throw new Error('مبلغ شارژ باید مضربی از ۱۰٬۰۰۰ تومان باشد.');
           if (a > MAX_BALANCE || num(balance) + a > MAX_BALANCE) throw new Error('موجودی پس از شارژ از سقف ۱۰٬۰۰۰٬۰۰۰ تومان بیشتر می‌شود.');
-          if (provRow.isConnected && !chosenProvider) throw new Error('ابتدا درگاه پرداخت را انتخاب کنید.');
+          if (provList.length > 1 && !chosenProvider) {
+            var picked = await gatewayChooser(provList);
+            if (!picked) return;
+            chosenProvider = picked;
+          }
           var d = await S.http('/functions/v1/wallet-payment', {method: 'POST', body: {amount_toman: a, provider: chosenProvider}});
           if (d && d.error) throw new Error((d.code ? d.code + ': ' : '') + d.error);
           if (d.credited) { msg.appendChild(el('div', {class: 'alert ok', text: '✅ شارژ انجام شد (حالت آزمایشی). موجودی: ' + S.money(d.balance)})); refresh(); return; }

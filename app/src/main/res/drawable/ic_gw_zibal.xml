@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V395 — نشان رسمی درگاه «زیبال» (برداری، بدون فایل تصویری؛ از لوگوی رسمی ردیابی شده).
+     بوم ۱۰۰×۱۰۰ و نقش‌مایه در کادر ۸۸×۸۸ تا در هر اندازه‌ای تمیز بماند. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#0000B8"
+        android:pathData="M 59.33 17.63 Q 62.22 14.73 65.12 17.63 L 68.41 20.91 Q 71.30 23.81 68.41 26.70 L 60.23 34.88 Q 57.33 37.78 54.44 34.88 L 51.15 31.59 Q 48.25 28.70 51.15 25.80 Z" />
+    <path
+        android:fillColor="#0000B8"
+        android:pathData="M 29.74 28.36 Q 33.59 24.51 37.44 28.36 L 48.25 39.17 Q 52.10 43.02 48.25 46.86 L 28.01 67.10 Q 24.16 70.95 20.31 67.10 L 9.50 56.29 Q 5.65 52.44 9.50 48.60 Z" />
+    <path
+        android:fillColor="#0000B8"
+        android:pathData="M 72.77 32.82 Q 76.19 29.40 79.61 32.82 L 91.28 44.49 Q 94.70 47.90 91.28 51.32 L 70.18 72.42 Q 66.76 75.84 63.34 72.42 L 51.67 60.75 Q 48.25 57.33 51.67 53.92 Z" />
+    <path
+        android:fillColor="#0000B8"
+        android:pathData="M 41.08 64.50 Q 43.02 62.57 44.95 64.50 L 50.16 69.72 Q 52.10 71.65 50.16 73.58 L 40.41 83.34 Q 38.48 85.27 36.55 83.34 L 31.33 78.12 Q 29.40 76.19 31.33 74.26 Z" />
+</vector>
