@@ -21,6 +21,23 @@ data class WalletSnapshotDto(
     val error: String? = null
 )
 
+/** V394 — یک درگاه در پاسخ اکشن providers. */
+@Serializable
+data class PaymentProviderDto(
+    val id: String = "",
+    val label: String = ""
+)
+
+/** V394 — پاسخ اکشن providers در تابع wallet-payment. */
+@Serializable
+data class PaymentProvidersDto(
+    val ok: Boolean = false,
+    val providers: List<PaymentProviderDto> = emptyList(),
+    val default: String? = null,
+    val error: String? = null,
+    val code: String? = null
+)
+
 @Serializable
 data class PaymentLaunchDto(
     val ok: Boolean = false,

@@ -5,9 +5,11 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.ktor.client.call.body
 import ir.exam.app.BuildConfig
 import ir.exam.app.data.dto.PaymentLaunchDto
+import ir.exam.app.data.dto.PaymentProvidersDto
 import ir.exam.app.data.dto.WalletSnapshotDto
 import ir.exam.app.data.remote.SupabaseProvider
 import ir.exam.app.domain.model.PaymentLaunch
+import ir.exam.app.domain.model.PaymentProvider
 import ir.exam.app.domain.model.WalletRules
 import ir.exam.app.domain.model.WalletSnapshot
 import ir.exam.app.domain.model.WalletTransaction
@@ -47,7 +49,16 @@ class SupabaseBillingRepository : BillingRepository {
         )
     }
 
-    override suspend fun requestTopUp(amountToman: Long, currentBalanceToman: Long): Result<PaymentLaunch> = runCatching {
+    // V394 — نسخهٔ قدیمی (بدون درگاه) همان رفتار پیشین: سرور درگاه پیش‌فرض خودش را می‌گیرد.
+    override suspend fun requestTopUp(amountToman: Long, currentBalanceToman: Long): Result<PaymentLaunch> =
+        requestTopUp(amountToman, currentBalanceToman, null)
+
+    /**
+     * V394 — شارژ با درگاه انتخاب‌شدهٔ کاربر.
+     * فقط شناسهٔ درگاه فرستاده می‌شود (مثل "zarinpal" یا "zibal")؛ هیچ مرچنت یا کلیدی در اپ نیست
+     * و سرور خودش بررسی می‌کند که این درگاه مجاز و پیکربندی‌شده باشد.
+     */
+    override suspend fun requestTopUp(amountToman: Long, currentBalanceToman: Long, provider: String?): Result<PaymentLaunch> = runCatching {
         WalletRules.validateTopUp(amountToman, currentBalanceToman)
         // V300 — تابع wallet-payment خطاها را با کد HTTP 400/401/403/409 و بدنهٔ {error, code} برمی‌گرداند؛
         // کتابخانه در این حالت استثنا می‌اندازد و پیام فارسیِ سرور (مثل «درگاه پرداخت هنوز پیکربندی نشده است»)
@@ -55,7 +66,10 @@ class SupabaseBillingRepository : BillingRepository {
         val dto = try {
             SupabaseProvider.client.functions.invoke(
                 "wallet-payment",
-                body = buildJsonObject { put("amount_toman", amountToman) }
+                body = buildJsonObject {
+                    put("amount_toman", amountToman)
+                    provider?.trim()?.takeIf(String::isNotEmpty)?.let { put("provider", it) }
+                }
             ).body<PaymentLaunchDto>()
         } catch (e: RestException) {
             val serverMessage = walletServerMessage(e.error) ?: walletServerMessage(e.message)
@@ -77,6 +91,22 @@ class SupabaseBillingRepository : BillingRepository {
             credited = dto.credited,
             balanceAfterToman = dto.balance
         )
+    }
+
+    /**
+     * V394 — فهرست درگاه‌های قابل انتخاب (اکشن action='providers' در تابع wallet-payment).
+     * خطا اینجا به کاربر نشان داده نمی‌شود: اگر سرور جواب نداد، فهرست خالی برمی‌گردد و
+     * صفحهٔ کیف پول با درگاه پیش‌فرض سرور کار می‌کند.
+     */
+    override suspend fun paymentProviders(): Result<List<PaymentProvider>> = runCatching {
+        val dto: PaymentProvidersDto = SupabaseProvider.client.functions.invoke(
+            "wallet-payment",
+            body = buildJsonObject { put("action", "providers") }
+        ).body()
+        dto.error?.takeIf(String::isNotBlank)?.let { message -> error(message) }
+        dto.providers
+            .filter { it.id.isNotBlank() }
+            .map { item -> PaymentProvider(id = item.id, label = item.label.ifBlank { item.id }) }
     }
 
     /**

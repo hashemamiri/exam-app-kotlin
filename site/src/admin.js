@@ -1079,8 +1079,30 @@
     try { var sp = Number(sessionStorage.getItem('lp-selected-pkg')); if (sp >= MIN_TOP_UP) initVal = sp; sessionStorage.removeItem('lp-selected-pkg'); sessionStorage.removeItem('lp-selected-pkg-title'); } catch (e) {}
     var amt = el('input', {type: 'number', step: STEP, min: MIN_TOP_UP, value: initVal, style: 'direction:ltr'});
     var msg = el('div');
+    /* V394 — انتخاب درگاه پرداخت (زرین‌پال / زیبال). فهرست از سرور می‌آید و تا کاربر یکی را
+       انتخاب نکند، دکمهٔ پرداخت خطا می‌دهد (تصمیم محصول: هیچ درگاهی پیش‌فرض انتخاب نشود).
+       اگر سرور فقط یک درگاه داشته باشد، این ردیف پنهان می‌ماند و همان درگاه پیش‌فرض کار می‌کند. */
+    var chosenProvider = null;
+    var provRow = el('div', {class: 'row topup-providers', style: 'flex-wrap:wrap;gap:6px'});
+    var provHint = el('div', {class: 'muted', style: 'font-size:12px', text: 'درگاه پرداخت را انتخاب کنید.'});
+    (async function () {
+      try {
+        var pr = await S.http('/functions/v1/wallet-payment', {method: 'POST', body: {action: 'providers'}});
+        var list = (pr && pr.providers) || [];
+        if (list.length < 2) { provRow.remove(); provHint.remove(); return; }
+        list.forEach(function (p) {
+          var b = el('button', {class: 'chip topup-provider', type: 'button', text: p.label || p.id, onclick: function () {
+            chosenProvider = p.id;
+            provRow.querySelectorAll('.topup-provider').forEach(function (x) { x.classList.toggle('on', x === b); });
+            provHint.textContent = 'درگاه انتخاب‌شده: ' + (p.label || p.id);
+          }});
+          provRow.appendChild(b);
+        });
+      } catch (e) { provRow.remove(); provHint.remove(); }
+    })();
     var card = el('div', {class: 'card topup-card', style: 'margin-top:16px'}, [el('h3', {text: '💳 شارژ امن کیف پول'}), /* V246 — تعرفه‌ها به پنجرهٔ کارت موجودی رفت */
       /* V243 — چیدمان جمع‌وجور: چیپ‌های مبلغ (انتخاب‌شده رنگی) + فیلد کوتاه + دکمهٔ معمولی در یک ردیف */
+      provRow, provHint,
       el('div', {class: 'row topup-chips'}, [100000, 200000, 500000, 1000000].map(function (v) { var b = el('button', {class: 'chip topup-chip' + (num(amt.value) === v ? ' on' : ''), type: 'button', text: S.money(v), onclick: function () { amt.value = v; card.querySelectorAll('.topup-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); }}); return b; })),
       el('div', {class: 'row topup-row'}, [el('label', {class: 'topup-lbl', text: 'مبلغ (تومان)'}), amt, el('button', {class: 'btn topup-go', text: 'رفتن به درگاه امن', onclick: async function () {
         var a = num(en(amt.value)); msg.innerHTML = '';
@@ -1088,7 +1110,8 @@
           if (a < MIN_TOP_UP) throw new Error('حداقل شارژ ۱۰۰٬۰۰۰ تومان است.');
           if (a % STEP !== 0) throw new Error('مبلغ شارژ باید مضربی از ۱۰٬۰۰۰ تومان باشد.');
           if (a > MAX_BALANCE || num(balance) + a > MAX_BALANCE) throw new Error('موجودی پس از شارژ از سقف ۱۰٬۰۰۰٬۰۰۰ تومان بیشتر می‌شود.');
-          var d = await S.http('/functions/v1/wallet-payment', {method: 'POST', body: {amount_toman: a}});
+          if (provRow.isConnected && !chosenProvider) throw new Error('ابتدا درگاه پرداخت را انتخاب کنید.');
+          var d = await S.http('/functions/v1/wallet-payment', {method: 'POST', body: {amount_toman: a, provider: chosenProvider}});
           if (d && d.error) throw new Error((d.code ? d.code + ': ' : '') + d.error);
           if (d.credited) { msg.appendChild(el('div', {class: 'alert ok', text: '✅ شارژ انجام شد (حالت آزمایشی). موجودی: ' + S.money(d.balance)})); refresh(); return; }
           var u; try { u = new URL(d.url); } catch (e) { throw new Error('نشانی درگاه معتبر نیست.'); }

@@ -189,9 +189,31 @@ fun WalletScreen(refreshKey: Int = 0) {
                             )
                         }
                     }
+                    // V394 — انتخاب درگاه پرداخت (زرین‌پال / زیبال). اگر سرور فقط یک درگاه داشته
+                    // باشد این بخش پنهان می‌ماند و همان درگاه پیش‌فرض کار می‌کند.
+                    if (state.providers.size > 1) {
+                        Text("درگاه پرداخت", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.providers.forEach { provider ->
+                                FilterChip(
+                                    selected = state.selectedProvider == provider.id,
+                                    onClick = { viewModel.selectProvider(provider.id) },
+                                    label = { Text(provider.label) }
+                                )
+                            }
+                        }
+                        if (state.selectedProvider == null) {
+                            Text(
+                                "برای ادامه، یکی از درگاه‌های بالا را انتخاب کنید.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Button(
                         onClick = viewModel::startPayment,
-                        enabled = !state.startingPayment && state.wallet != null,
+                        enabled = !state.startingPayment && state.wallet != null &&
+                            (state.providers.size <= 1 || state.selectedProvider != null),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (state.startingPayment) CircularProgressIndicator(Modifier.padding(end = 8.dp))

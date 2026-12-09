@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.exam.app.data.repository.SupabaseBillingRepository
 import ir.exam.app.domain.model.PaymentLaunch
+import ir.exam.app.domain.model.PaymentProvider
 import ir.exam.app.domain.model.WalletRules
 import ir.exam.app.domain.model.WalletSnapshot
 import ir.exam.app.domain.repository.BillingRepository
@@ -19,6 +20,10 @@ data class BillingState(
     val wallet: WalletSnapshot? = null,
     val topUpAmount: String = WalletRules.MIN_TOP_UP_TOMAN.toString(),
     val payment: PaymentLaunch? = null,
+    // V394 — درگاه‌های قابل انتخاب و انتخاب فعلی کاربر. تصمیم محصول: هیچ درگاهی پیش‌فرض
+    // انتخاب نمی‌شود و کاربر باید خودش یکی را بزند (selectedProvider = null).
+    val providers: List<PaymentProvider> = emptyList(),
+    val selectedProvider: String? = null,
     val loading: Boolean = true,
     val refreshing: Boolean = false, // V227 — فقط برای نشانگر «کشیدن برای بازخوانی»
     val startingPayment: Boolean = false,
@@ -43,6 +48,17 @@ class BillingViewModel(
     }
 
     fun load() = viewModelScope.launch {
+        // V394 — فهرست درگاه‌ها جدا و بی‌صدا خوانده می‌شود؛ اگر نیامد، کیف پول مثل قبل کار می‌کند.
+        viewModelScope.launch {
+            repository.paymentProviders().onSuccess { list ->
+                _state.update { current ->
+                    current.copy(
+                        providers = list,
+                        selectedProvider = current.selectedProvider?.takeIf { id -> list.any { it.id == id } }
+                    )
+                }
+            }
+        }
         // V212 — کیف پول قبلی فوراً نشان داده می‌شود؛ موجودی تازه در پس‌زمینه جایگزین می‌شود.
         val cached = SessionCache.get<WalletSnapshot>(CACHE_WALLET)
         _state.update { it.copy(loading = cached == null, wallet = cached ?: it.wallet, error = null, message = null) }
@@ -67,6 +83,11 @@ class BillingViewModel(
         _state.update { it.copy(topUpAmount = value.filter(Char::isDigit).take(8), error = null, message = null) }
     }
 
+    /** V394 — انتخاب درگاه پرداخت توسط کاربر (زرین‌پال یا زیبال). */
+    fun selectProvider(providerId: String) {
+        _state.update { it.copy(selectedProvider = providerId, error = null, message = null) }
+    }
+
     fun selectPreset(amount: Long) {
         _state.update { it.copy(topUpAmount = amount.toString(), error = null, message = null) }
     }
@@ -78,8 +99,15 @@ class BillingViewModel(
             _state.update { it.copy(error = "مبلغ شارژ را وارد کنید.") }
             return@launch
         }
+        // V394 — وقتی بیش از یک درگاه هست، انتخاب کاربر الزامی است؛ پیام روشن جای دکمهٔ خاموش.
+        val providers = state.value.providers
+        val selected = state.value.selectedProvider
+        if (providers.size > 1 && selected == null) {
+            _state.update { it.copy(error = "ابتدا درگاه پرداخت را انتخاب کنید.") }
+            return@launch
+        }
         _state.update { it.copy(startingPayment = true, payment = null, error = null, message = null) }
-        repository.requestTopUp(amount, wallet.balanceToman)
+        repository.requestTopUp(amount, wallet.balanceToman, selected)
             .onSuccess { payment ->
                 if (payment.credited && payment.sandbox) {
                     val refreshed = repository.wallet().getOrNull()

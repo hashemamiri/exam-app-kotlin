@@ -1,11 +1,29 @@
 package ir.exam.app.domain.repository
 
 import ir.exam.app.domain.model.PaymentLaunch
+import ir.exam.app.domain.model.PaymentProvider
 import ir.exam.app.domain.model.WalletSnapshot
 
 interface BillingRepository {
     suspend fun wallet(): Result<WalletSnapshot>
     suspend fun requestTopUp(amountToman: Long, currentBalanceToman: Long): Result<PaymentLaunch>
+
+    /**
+     * V394 — شارژ کیف پول با درگاه انتخاب‌شدهٔ کاربر (زرین‌پال یا زیبال).
+     *
+     * [provider] همان شناسهٔ دریافتی از [paymentProviders] است؛ null یعنی «درگاه پیش‌فرض
+     * سرور» که رفتار نسخه‌های قبلی را حفظ می‌کند. پیاده‌سازی پیش‌فرض، نسخهٔ دو‌آرگومانی را
+     * صدا می‌زند تا fakeهای آزمایشی بدون تغییر کامپایل شوند.
+     */
+    suspend fun requestTopUp(amountToman: Long, currentBalanceToman: Long, provider: String?): Result<PaymentLaunch> =
+        requestTopUp(amountToman, currentBalanceToman)
+
+    /**
+     * V394 — فهرست درگاه‌های آمادهٔ سرور برای انتخاب کاربر.
+     * اگر سرور جواب نداد یا تنظیم نشده بود، فهرست خالی برمی‌گردد و صفحهٔ کیف پول مثل قبل
+     * با درگاه پیش‌فرض سرور کار می‌کند (هیچ‌وقت شارژ را نمی‌بندد).
+     */
+    suspend fun paymentProviders(): Result<List<PaymentProvider>> = Result.success(emptyList())
 
     /**
      * V132 — کسرِ هزینهٔ چاپ (۱۰۰۰ تومان به‌ازای هر سؤال) از کیف پول، پیش از بازشدنِ

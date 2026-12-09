@@ -14,6 +14,12 @@ data class WalletSnapshot(
     val transactions: List<WalletTransaction> = emptyList()
 )
 
+/** V394 — یک درگاه پرداخت قابل انتخاب (زرین‌پال، زیبال، …)؛ برچسب فارسی از سرور می‌آید. */
+data class PaymentProvider(
+    val id: String,
+    val label: String
+)
+
 data class PaymentLaunch(
     val orderId: Long,
     val checkoutUrl: String? = null,

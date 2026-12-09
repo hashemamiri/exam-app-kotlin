@@ -111,6 +111,60 @@ function safeProvider(): Provider {
   return value as Provider;
 }
 
+// V394 — انتخاب درگاه پرداخت توسط کاربر (زرین‌پال یا زیبال).
+// پیش از این، درگاه با سکرت PAY_PROVIDER قفل شده بود؛ حالا کاربر انتخاب می‌کند.
+// قواعد:
+//   • فهرست درگاه‌های قابل نمایش از PAY_PROVIDERS_ALLOWED می‌آید (با کاما، مثال: zarinpal,zibal)؛
+//     اگر این سکرت تنظیم نشده باشد، فقط PAY_PROVIDER مثل قبل نمایش داده می‌شود.
+//   • درگاهی که کلید/مرچنتش در سرور تنظیم نشده باشد به کاربر نشان داده نمی‌شود
+//     (نه اینکه انتخاب شود و بعد خطا بدهد).
+//   • اگر کلاینت قدیمی (اپ منتشرشدهٔ قبلی) هیچ درگاهی نفرستد، همان PAY_PROVIDER پیش‌فرض
+//     استفاده می‌شود؛ پس این تغییر برای نسخه‌های نصب‌شده عقب‌گرد‌ناپذیر نیست.
+const PROVIDER_LABELS: Record<string, string> = {
+  zarinpal: 'زرین‌پال',
+  zibal: 'زیبال',
+  idpay: 'آیدی‌پی',
+  sandbox: 'آزمایشی',
+};
+
+function providerConfigured(p: Provider): boolean {
+  if (p === 'zarinpal') return /^[0-9a-f-]{36}$/i.test(env('PAY_ZARINPAL_MERCHANT'));
+  if (p === 'zibal') return /^[A-Za-z0-9-]{4,64}$/.test(env('PAY_ZIBAL_MERCHANT'));
+  if (p === 'idpay') return !!env('PAY_IDPAY_API_KEY');
+  if (p === 'sandbox') return sandboxAllowed();
+  return false;
+}
+
+/** درگاه‌هایی که همین حالا آماده‌اند (مجاز در سکرت + کلید تنظیم‌شده). */
+function selectableProviders(): Provider[] {
+  const raw = env('PAY_PROVIDERS_ALLOWED');
+  const wanted = (raw ? raw.split(',') : [env('PAY_PROVIDER')])
+    .map((v) => v.trim().toLowerCase())
+    .filter((v) => PROVIDERS.has(v)) as Provider[];
+  const seen = new Set<string>();
+  const out: Provider[] = [];
+  for (const p of wanted) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    if (providerConfigured(p)) out.push(p);
+  }
+  return out;
+}
+
+/** درگاهِ درخواستی کاربر؛ اگر نفرستاده باشد، درگاه پیش‌فرض سرور (رفتار نسخه‌های قبلی). */
+function chosenProvider(body: Record<string, unknown>): Provider {
+  const requested = String(body?.provider ?? '').trim().toLowerCase();
+  if (!requested) return safeProvider();
+  if (!PROVIDERS.has(requested)) {
+    throw publicError('provider_unknown', 'این درگاه پرداخت شناخته‌شده نیست.', 400);
+  }
+  if (!selectableProviders().includes(requested as Provider)) {
+    throw publicError('provider_unavailable', 'این درگاه پرداخت در حال حاضر در دسترس نیست؛ درگاه دیگری را انتخاب کنید.', 400);
+  }
+  // بررسی دسترسی sandbox در جریان ساخت سفارش انجام می‌شود (بالاتر) تا این‌جا به req نیاز نباشد.
+  return requested as Provider;
+}
+
 function timingSafeEqualText(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -424,6 +478,16 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => { throw publicError('invalid_json', 'داده درخواست نامعتبر است.'); });
 
+    // V394 — فهرست درگاه‌های قابل انتخاب (اکشن providers). اپ و سایت با همین فهرست،
+    // دکمه‌های «زرین‌پال» و «زیبال» را می‌سازند؛ هیچ کلیدی در کلاینت نیست.
+    if (String((body as Record<string, unknown>).action || '') === 'providers') {
+      const list = selectableProviders();
+      return json({
+        ok: true,
+        providers: list.map((p) => ({ id: p, label: PROVIDER_LABELS[p] || p })),
+      });
+    }
+
     // V391 — «بازیابی پرداخت‌های گیرکرده».
     // چرا: اگر بازگشت درگاه به هر دلیلی انجام نشود (پل مسیر /functions/v1 را نبندد، مرورگر بسته
     // شود، اینترنت قطع شود) پول از حساب کاربر کم شده ولی کیف پول شارژ نشده است. این شاخه همان
@@ -485,7 +549,7 @@ Deno.serve(async (req) => {
     }
 
     const amountToman = validateAmount((body as Record<string, unknown>).amount_toman);
-    const provider = safeProvider();
+    const provider = chosenProvider(body as Record<string, unknown>);
     // V75.0 — بدون کلید اختصاصی، حالت آزمایشی هرگز به شارژ منتهی نمی‌شود.
     if (provider === 'sandbox' && !sandboxRequestAllowed(req)) {
       throw publicError('sandbox_token_required', 'شارژ آزمایشی روی این سرور مجاز نیست.', 403);
