@@ -28,7 +28,7 @@ object ReferenceBankContract {
     /** نشانی شارد تازه، بدون کش کهنه. */
     private const val G10_MATH_REVISION = "math1-g10-6d8216b2f527b521-v1"
     private const val G10_CHEM_REVISION = "chem1-g10-bf6df238de00adf7-v1"
-    private const val G10_HUMANITIES_REVISION = "humanities-45a1a56211a75e93-v1"
+    private const val G10_HUMANITIES_REVISION = "humanities-2d54f212b684d5c3-v1"
     private const val G10_LANGUAGE_REVISION = "languages-6aa123f7d2a886de-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))

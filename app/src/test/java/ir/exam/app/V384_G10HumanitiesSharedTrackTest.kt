@@ -72,7 +72,7 @@ class V384_G10HumanitiesSharedTrackTest {
     @Test fun scopedCacheRevisionDoesNotChangeOtherGrades() {
         for (path in listOf("catalog/g10.json", "catalog/g10-s3.json", "questions/g10.json", "questions/g10.idx.json", "questions/g10.p352.json")) {
             val url = ReferenceBankContract.shardUrl(path)
-            assertTrue(url.contains("&h=humanities-45a1a56211a75e93-v1"))
+            assertTrue(url.contains("&h=humanities-2d54f212b684d5c3-v1"))
             assertTrue(url.endsWith("&r=languages-6aa123f7d2a886de-v1"))
         }
         for (path in listOf("catalog/g9.json", "catalog/g11.json", "questions/g100.json", "images/g10.webp")) {

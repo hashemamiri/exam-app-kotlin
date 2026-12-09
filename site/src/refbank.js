@@ -317,7 +317,7 @@
   // Refresh G10 bank data only; keep other grades and saved exams untouched.
   var G10_MATH_REVISION = 'math1-g10-6d8216b2f527b521-v1';
   var G10_CHEM_REVISION = 'chem1-g10-bf6df238de00adf7-v1';
-  var G10_HUMANITIES_REVISION = 'humanities-45a1a56211a75e93-v1';
+  var G10_HUMANITIES_REVISION = 'humanities-2d54f212b684d5c3-v1';
   var G10_LANGUAGE_REVISION = 'languages-6aa123f7d2a886de-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +

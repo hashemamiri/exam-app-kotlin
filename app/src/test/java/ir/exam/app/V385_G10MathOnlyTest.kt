@@ -57,7 +57,7 @@ class V385_G10MathOnlyTest {
         for (path in listOf("catalog/g10.json", "catalog/g10-s4.json", "questions/g10.idx.json", "questions/g10.p668.json", "questions/g10.p1012.json")) {
             val url = ReferenceBankContract.shardUrl(path)
             assertTrue(url.contains("&m=math1-g10-6d8216b2f527b521-v1"))
-            assertTrue(url.contains("&h=humanities-45a1a56211a75e93-v1"))
+            assertTrue(url.contains("&h=humanities-2d54f212b684d5c3-v1"))
             assertTrue(url.endsWith("&r=languages-6aa123f7d2a886de-v1"))
         }
         for (path in listOf("catalog/g1.json", "questions/g11.json", "images/g10.webp")) {
