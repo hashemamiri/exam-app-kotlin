@@ -33,9 +33,12 @@ object ReferenceBankContract {
 
     /** V401 — بانک تاریخ (۱): کلید کش شارد را عوض می‌کند تا idx/کاتالوگ قدیمی سرو نشود. */
     private const val G10_TARIH_REVISION = "tarih-g10-6d7e302c6a7caec-v1"
+
+    /** V402 — بانک مشترک جغرافیای ایران (چهار رشته). */
+    private const val G10_GEOGRAPHY_REVISION = "geography-g10-5ef2981d5ec6c254-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION else ""
+            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -115,9 +118,11 @@ object ReferenceBankContract {
     private val CHEM1_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
 
     // Explicit subject + release marker + exact four memberships; no legacy broadening.
+    // V402: جغرافیای ایران به بانک‌های تأییدشدهٔ چهار رشته پیوست.
     private val LANGUAGE_SHARED_BANKS = mapOf(
         "فارسی (1)" to "persian-g10-6aa123f7d2a886de",
-        "انگلیسی (1)" to "english-g10-6aa123f7d2a886de"
+        "انگلیسی (1)" to "english-g10-6aa123f7d2a886de",
+        "جغرافیای ایران" to "geography-g10-5ef2981d5ec6c254"
     )
     private val LANGUAGE_SHARED_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی")
 

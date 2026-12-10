@@ -19,6 +19,14 @@ for(const [subject,shared_bank] of Object.entries(subjects)){
  ok(ctx.rowMatchesTrack({...row,track:'علوم تجربی'},'علوم تجربی'),'legacy track kept');ok(!ctx.rowMatchesTrack({...row,track:'علوم تجربی'},'انسانی'),'nonblank legacy not shared');
  const count=subject==='فارسی (1)'?2601:4543;for(let i=0;i<count;i++)rows.push({...row,id:id++});
 }
+// V402: جغرافیای ایران — بانک مشترک چهار رشته‌ای (بدون دست‌زدن به شمارش‌های بالا).
+const geoRow={id:id++,grade:10,track:'',subject:'جغرافیای ایران',shared_bank:'geography-g10-5ef2981d5ec6c254',eligible_tracks:tracks.slice(),chapter:'synthetic-chapter',type_fa:'تستی'};
+for(const track of ['',...tracks,'معارف','علوم انسانی','ادبیات و علوم انسانی'])ok(ctx.rowMatchesTrack(geoRow,track),'geography shared match '+track);
+for(const track of ['هنرستان','عمومی','ساختگی'])ok(!ctx.rowMatchesTrack(geoRow,track),'geography excluded '+track);
+ok(new Set(ctx.rowTracks(geoRow)).size===4,'geography exact four memberships');
+ok(!ctx.rowMatchesTrack({...geoRow,shared_bank:'wrong-marker'},'انسانی'),'geography wrong marker not broadened');
+ok(!ctx.rowMatchesTrack({...geoRow,eligible_tracks:tracks.slice(0,3)},'انسانی'),'geography three tracks not broadened');
+ok(!ctx.rowMatchesTrack({...geoRow,grade:11},'انسانی'),'geography other grade excluded');
 const original=JSON.stringify(rows);for(const track of ['',...tracks]){const filtered=rows.filter(r=>ctx.rowMatchesTrack(r,track));ok(filtered.length===7144,'all source metadata rows match once');ok(new Set(filtered.map(r=>r.id)).size===7144,'no duplicate IDs');}
 ok(JSON.stringify(rows)===original,'source metadata immutable');
 // Exercise the actual UI subject/chapter/results paths with no network or drawing.
@@ -28,7 +36,7 @@ function node(){return {appendChild(){},addEventListener(){},remove(){},setAttri
 source=source.replace('  root.RefBank = {','  root.__cacheTest={key:shardCacheKey,url:url};\n  root.RefBank = {');
 const window={ExamSite:{el:node,fa:String,esc:String,toast(){}}};const document={body:node(),addEventListener(){}};
 vm.runInNewContext(source,{window,document,console,Promise,setTimeout,clearTimeout,URL});
-for(const p of ['catalog/g10.json','catalog/g10-s1.json','catalog/g10-s2.json','questions/g10.json','questions/g10.idx.json','questions/g10.p209.json']){ok(window.__cacheTest.key(p).includes('&r=languages-6aa123f7d2a886de-v1')&&window.__cacheTest.key(p).endsWith('&t=tarih-g10-6d7e302c6a7caec-v1'),'new G10 cache key with tarih revision');ok(window.__cacheTest.url(p).endsWith(window.__cacheTest.key(p)),'network and IDB keys consistent');}
+for(const p of ['catalog/g10.json','catalog/g10-s1.json','catalog/g10-s2.json','questions/g10.json','questions/g10.idx.json','questions/g10.p209.json']){ok(window.__cacheTest.key(p).includes('&r=languages-6aa123f7d2a886de-v1')&&window.__cacheTest.key(p).includes('&t=tarih-g10-6d7e302c6a7caec-v1')&&window.__cacheTest.key(p).includes('&g=geography-g10-5ef2981d5ec6c254-v1'),'new G10 cache key with tarih+geography revisions');ok(window.__cacheTest.url(p).endsWith(window.__cacheTest.key(p)),'network and IDB keys consistent');}
 for(const p of ['catalog/g1.json','catalog/g11.json','questions/g9.json','questions/g100.json','images/g10.webp'])ok(!window.__cacheTest.key(p).includes('&r='),'other grade cache keys unchanged');
 if(source.includes('var IDB_NAME'))ok(source.includes('var key = shardCacheKey(path);'),'IDB must use the new key without cache deletion');
 window.RefBank.open({});let ui=window.__ui;

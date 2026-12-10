@@ -62,10 +62,11 @@
         eligible.length === 2 && chem1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
-    // Only the two approved G10 language banks may be shared across four tracks.
+    // Approved G10 four-track banks (languages + geography V402); no legacy broadening.
     var languageBanks = {
       'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
-      'انگلیسی (1)': 'english-g10-6aa123f7d2a886de'
+      'انگلیسی (1)': 'english-g10-6aa123f7d2a886de',
+      'جغرافیای ایران': 'geography-g10-5ef2981d5ec6c254'
     };
     var languageTracks = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
     var languageBank = languageBanks[String(row.subject || '').trim()];
@@ -322,9 +323,12 @@
   /* V401 — بانک تاریخ (۱) ایران و جهان باستان (۱۰۷۴۰۵+): کلید کش شارد را عوض می‌کند
      تا IndexedDB هفت‌روزهٔ مرورگر، idx/کاتالوگ قدیمیِ بدون شناسه‌های تاریخ را سرو نکند. */
   var G10_TARIH_REVISION = 'tarih-g10-6d7e302c6a7caec-v1';
+  /* V402 — بانک مشترک چهار رشته‌ای جغرافیای ایران (3505 سؤال): کلید کش شارد را
+     عوض می‌کند تا idx/کاتالوگ قدیمی بدون ردیف‌های جغرافیای ایران سرو نشود. */
+  var G10_GEOGRAPHY_REVISION = 'geography-g10-5ef2981d5ec6c254-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
