@@ -77,7 +77,7 @@
       return eligible;
     }
     // V384: exact two-track membership, explicit lesson and archive marker.
-    var humanitiesBanks = {"جامعه شناسی (1)": "sociology-g10-45a1a56211a75e93", "ریاضی و آمار (1)": "math-statistics-g10-45a1a56211a75e93", "علوم و فنون ادبی (1)": "literary-sciences-g10-45a1a56211a75e93"};
+    var humanitiesBanks = {"جامعه شناسی (1)": "sociology-g10-45a1a56211a75e93", "ریاضی و آمار (1)": "math-statistics-g10-45a1a56211a75e93", "علوم و فنون ادبی (1)": "literary-sciences-g10-45a1a56211a75e93", "اقتصاد": "economics-g10-1e4ac59b1902851b"};
     var humanitiesBank = humanitiesBanks[String(row.subject || '').trim()];
     var humanitiesTracks = ['انسانی', 'علوم و معارف اسلامی'];
     if (row.grade === 10 && humanitiesBank && row.shared_bank === humanitiesBank &&
@@ -330,9 +330,12 @@
   /* V403 — بانک مشترک چهار رشته‌ای نگارش (١) (74 سؤال): کلید کش شارد را
      عوض می‌کند تا idx/کاتالوگ قدیمی بدون ردیف‌های نگارش سرو نشود. */
   var G10_NEGAREH_REVISION = 'writing-g10-0ea587836fba1934-v1';
+  /* V404 — بانک مشترک دو رشته‌ای اقتصاد (انسانی + معارف، 5468 سؤال): کلید کش
+     شارد را عوض می‌کند تا idx/کاتالوگ قدیمی بدون ردیف‌های اقتصاد سرو نشود. */
+  var G10_ECON_REVISION = 'economics-g10-1e4ac59b1902851b-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا

@@ -39,9 +39,12 @@ object ReferenceBankContract {
 
     /** V403 — بانک مشترک نگارش (١) (چهار رشته). */
     private const val G10_NEGAREH_REVISION = "writing-g10-0ea587836fba1934-v1"
+
+    /** V404 — بانک مشترک اقتصاد (انسانی + معارف). */
+    private const val G10_ECON_REVISION = "economics-g10-1e4ac59b1902851b-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION else ""
+            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION else ""
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -135,7 +138,8 @@ object ReferenceBankContract {
     private val HUMANITIES_SHARED_BANKS = mapOf(
         "جامعه شناسی (1)" to "sociology-g10-45a1a56211a75e93",
         "ریاضی و آمار (1)" to "math-statistics-g10-45a1a56211a75e93",
-        "علوم و فنون ادبی (1)" to "literary-sciences-g10-45a1a56211a75e93"
+        "علوم و فنون ادبی (1)" to "literary-sciences-g10-45a1a56211a75e93",
+        "اقتصاد" to "economics-g10-1e4ac59b1902851b"
     )
     private val HUMANITIES_SHARED_TRACKS = setOf("انسانی", "علوم و معارف اسلامی")
 

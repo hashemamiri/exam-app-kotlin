@@ -11,7 +11,8 @@ class V384_G10HumanitiesSharedTrackTest {
     private val banks = mapOf(
         "جامعه شناسی (1)" to Pair("sociology-g10-45a1a56211a75e93", 4194),
         "ریاضی و آمار (1)" to Pair("math-statistics-g10-45a1a56211a75e93", 5963),
-        "علوم و فنون ادبی (1)" to Pair("literary-sciences-g10-45a1a56211a75e93", 5597)
+        "علوم و فنون ادبی (1)" to Pair("literary-sciences-g10-45a1a56211a75e93", 5597),
+        "اقتصاد" to Pair("economics-g10-1e4ac59b1902851b", 5468)
     )
     private fun row(subject: String, marker: String) = ReferenceBankRow(
         id = 90000000L, grade = 10, track = "", subject = subject,
@@ -54,8 +55,8 @@ class V384_G10HumanitiesSharedTrackTest {
         val base = QuestionBankUiState(referenceGrade = 10, referenceRows = rows)
         for (track in tracks + listOf("", "معارف", "علوم انسانی")) {
             val state = base.copy(referenceTrack = track)
-            assertEquals(15754, state.referenceFiltered.size)
-            assertEquals(15754, state.referenceFiltered.map { it.id }.distinct().size)
+            assertEquals(21222, state.referenceFiltered.size)
+            assertEquals(21222, state.referenceFiltered.map { it.id }.distinct().size)
             assertEquals(banks.keys, state.referenceSubjectOptions.toSet())
             for ((subject, info) in banks) {
                 val selected = state.copy(referenceSubject = subject)
@@ -74,6 +75,7 @@ class V384_G10HumanitiesSharedTrackTest {
             val url = ReferenceBankContract.shardUrl(path)
             assertTrue(url.contains("&h=humanities-2d54f212b684d5c3-v1"))
             assertTrue(url.contains("&r=languages-6aa123f7d2a886de-v1"))
+            assertTrue(url.contains("&e=economics-g10-1e4ac59b1902851b-v1"))
         }
         for (path in listOf("catalog/g9.json", "catalog/g11.json", "questions/g100.json", "images/g10.webp")) {
             assertEquals(path + "?v=" + ReferenceBankContract.SHARD_VERSION, ReferenceBankContract.shardUrl(path))
