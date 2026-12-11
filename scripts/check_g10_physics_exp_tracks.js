@@ -19,12 +19,12 @@ for(const [subject,count] of [['هندسه (1)',6073],['فیزیک (1)',11130]])
 const shared=['ریاضی فیزیک','علوم تجربی','انسانی','علوم و معارف اسلامی'];
 for(const [subject,shared_bank,count] of [['فارسی (1)','persian-g10-6aa123f7d2a886de',2601],['انگلیسی (1)','english-g10-6aa123f7d2a886de',4541]])for(let i=0;i<count;i++)rows.push({id:id++,grade:10,track:'',subject,shared_bank,eligible_tracks:shared});
 for(const [subject,shared_bank,count] of [['جامعه شناسی (1)','sociology-g10-45a1a56211a75e93',4194],['ریاضی و آمار (1)','math-statistics-g10-45a1a56211a75e93',5963],['علوم و فنون ادبی (1)','literary-sciences-g10-45a1a56211a75e93',5597]])for(let i=0;i<count;i++)rows.push({id:id++,grade:10,track:'',subject,shared_bank,eligible_tracks:['انسانی','علوم و معارف اسلامی']});
-for(let i=0;i<5468;i++)rows.push({id:id++,grade:10,track:'',subject:'اقتصاد',shared_bank:'economics-g10-1e4ac59b1902851b',eligible_tracks:['انسانی','علوم و معارف اسلامی']});
+for(let i=0;i<5468;i++)rows.push({id:id++,grade:10,track:'انسانی',subject:'اقتصاد',shared_bank:'economics-g10-1e4ac59b1902851b',eligible_tracks:['انسانی']});
 for(let i=0;i<10364;i++)rows.push({id:id++,grade:10,track:'علوم تجربی',subject:'زیست شناسی (1)'});
 for(let i=0;i<14849;i++)rows.push({id:id++,grade:10,track:'تجربی',subject:'فیزیک (1)',chapter:'fixture-exp'});
 
 window.RefBank.open({});const ui=window.__ui;ui.st.grade=10;ui.st.rows=rows;
-for(const [track,count] of [['',70780],['ریاضی فیزیک',24345],['علوم تجربی',32355],['انسانی',28364],['علوم و معارف اسلامی',28364],['هنرستان',0]]){
+for(const [track,count] of [['',70780],['ریاضی فیزیک',24345],['علوم تجربی',32355],['انسانی',28364],['علوم و معارف اسلامی',22896],['هنرستان',0]]){
   ui.st.track=track;ui.st.subject='';ok(ui.filtered().length===count,'actual UI additive count '+track);
 }
 ui.st.track='علوم تجربی';ok(ui.subjectOptions().includes('فیزیک (1)'),'experimental physics visible under science');
