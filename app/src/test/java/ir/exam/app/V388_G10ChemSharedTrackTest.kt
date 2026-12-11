@@ -61,7 +61,7 @@ class V388_G10ChemSharedTrackTest {
             assertTrue(url.contains("&m=math1-g10-6d8216b2f527b521-v1"))
             assertTrue(url.contains("&h=humanities-2d54f212b684d5c3-v1"))
             assertTrue(url.contains("&c=chem1-g10-bf6df238de00adf7-v1"))
-            assertTrue(url.endsWith("&r=languages-6aa123f7d2a886de-v1"))
+            assertTrue(url.contains("&r=languages-6aa123f7d2a886de-v1"))
         }
         for (path in listOf("catalog/g1.json", "questions/g11.json", "images/g10.webp")) {
             assertFalse(ReferenceBankContract.shardUrl(path).contains("&m="))

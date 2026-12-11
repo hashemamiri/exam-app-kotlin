@@ -62,11 +62,12 @@
         eligible.length === 2 && chem1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
-    // Approved G10 four-track banks (languages + geography V402); no legacy broadening.
+    // Approved G10 four-track banks (languages + geography V402 + negareh V403); no legacy broadening.
     var languageBanks = {
       'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
       'انگلیسی (1)': 'english-g10-6aa123f7d2a886de',
-      'جغرافیای ایران': 'geography-g10-5ef2981d5ec6c254'
+      'جغرافیای ایران': 'geography-g10-5ef2981d5ec6c254',
+      'نگارش (١)': 'writing-g10-0ea587836fba1934'
     };
     var languageTracks = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
     var languageBank = languageBanks[String(row.subject || '').trim()];
@@ -326,9 +327,12 @@
   /* V402 — بانک مشترک چهار رشته‌ای جغرافیای ایران (3505 سؤال): کلید کش شارد را
      عوض می‌کند تا idx/کاتالوگ قدیمی بدون ردیف‌های جغرافیای ایران سرو نشود. */
   var G10_GEOGRAPHY_REVISION = 'geography-g10-5ef2981d5ec6c254-v1';
+  /* V403 — بانک مشترک چهار رشته‌ای نگارش (١) (74 سؤال): کلید کش شارد را
+     عوض می‌کند تا idx/کاتالوگ قدیمی بدون ردیف‌های نگارش سرو نشود. */
+  var G10_NEGAREH_REVISION = 'writing-g10-0ea587836fba1934-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION : '');
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
