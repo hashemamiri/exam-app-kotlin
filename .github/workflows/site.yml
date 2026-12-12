@@ -29,6 +29,8 @@ jobs:
         run: node scripts/check_g11_calculus_tracks.js
       - name: V408 geometry G11 math-only cache and payload gate
         run: node scripts/check_g11_geometry_tracks.js
+      - name: V409 Physics G11 contracts
+        run: node scripts/check_g11_physics_tracks.js
       - name: Build index.html with anon key
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
