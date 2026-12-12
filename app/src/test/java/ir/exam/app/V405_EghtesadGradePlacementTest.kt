@@ -49,16 +49,24 @@ class V405_EghtesadGradePlacementTest {
         val legacy = g10Row().copy(track = "", eligibleTracks = listOf("انسانی", "علوم و معارف اسلامی"))
         assertFalse(ReferenceBankContract.rowMatchesTrack(legacy, "انسانی"))
         assertFalse(ReferenceBankContract.rowMatchesTrack(legacy, "علوم و معارف اسلامی"))
-        // واجدیت ناقص/خراب هرگز پایه یا رشته‌ای باز نمی‌کند.
+        // واجدیت ناقص/خراب با track خالی هرگز عضویت تازه باز نمی‌کند.
+        // track صریح طبق قرارداد fallback مستقل است؛ این تست نباید آن را ممنوع کند.
         val bad = listOf(
             g10Row().copy(track = "", eligibleTracks = listOf("انسانی")),
-            g10Row().copy(sharedBank = "other-release"),
-            g10Row().copy(subject = "فارسی (1)"),
+            g10Row().copy(track = "", sharedBank = "other-release"),
+            g10Row().copy(track = "", subject = "فارسی (1)"),
             g11Row().copy(track = "", eligibleTracks = listOf("علوم و معارف اسلامی", "انسانی")),
-            g11Row().copy(grade = 10)
+            g11Row().copy(track = "", grade = 10)
         )
         for (r in bad) for (t in listOf("انسانی", "علوم و معارف اسلامی")) {
             assertFalse("$r / $t", ReferenceBankContract.rowMatchesTrack(r, t))
+        }
+    }
+
+    @Test fun explicitTrackFallbackDoesNotDependOnUnrelatedSharedMarker() {
+        for (r in listOf(g10Row().copy(sharedBank = "other-release"), g10Row().copy(subject = "فارسی (1)"))) {
+            assertTrue(ReferenceBankContract.rowMatchesTrack(r, "انسانی"))
+            assertFalse(ReferenceBankContract.rowMatchesTrack(r, "علوم و معارف اسلامی"))
         }
     }
 

@@ -25,6 +25,8 @@ jobs:
         with: { python-version: '3.12' }
       - name: V406 Arabic G10 exact two-track and cache gate
         run: node scripts/check_g10_arabic_tracks.js
+      - name: V407 calculus G11 cache and track gate
+        run: node scripts/check_g11_calculus_tracks.js
       - name: Build index.html with anon key
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
