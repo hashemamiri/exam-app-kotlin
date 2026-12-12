@@ -353,19 +353,35 @@ function mEsc(e) {
         if (this.peek() === '}') this.i++;
         this.skipWs();
       }
-      const rows = []; let row = [], cell = '';
+      /* V410 — split only the current environment's cells/rows.
+         Nested arrays keep their own separators and matching end token. */
+      const rows = []; let row = [], cell = ''; const nested = [];
       while (!this.eof()) {
-        this.skipWs();
-        if (this.s.startsWith('\\end', this.i)) {
-          this.i += 4; this.skipWs();
-          if (this.peek() === '{') { this.i++; while (!this.eof() && this.peek() !== '}') this.i++; if (this.peek() === '}') this.i++; }
-          if (cell.length || row.length) { row.push(cell); rows.push(row); }
-          break;
+        const envToken = /^\\(begin|end)\s*\{([^{}]+)\}/.exec(this.s.slice(this.i));
+        if (envToken) {
+          const opening = envToken[1] === 'begin', name = envToken[2].trim();
+          if (opening) {
+            nested.push(name); cell += envToken[0]; this.i += envToken[0].length; continue;
+          }
+          if (nested.length) {
+            if (nested[nested.length - 1] === name) nested.pop();
+            cell += envToken[0]; this.i += envToken[0].length; continue;
+          }
+          if (name === env) {
+            this.i += envToken[0].length;
+            if (cell.length || row.length) { row.push(cell); rows.push(row); }
+            break;
+          }
+          cell += envToken[0]; this.i += envToken[0].length; continue;
         }
-        if (this.peek() === '&') { this.i++; row.push(cell); cell = ''; continue; }
+        if (!nested.length && this.peek() === '&') { this.i++; row.push(cell); cell = ''; continue; }
         if (this.peek() === '\\') {
           this.i++;
-          if (this.peek() === '\\') { this.i++; this.skipWs(); row.push(cell); cell = ''; rows.push(row); row = []; continue; }
+          if (this.peek() === '\\') {
+            this.i++;
+            if (nested.length) { cell += '\\\\'; continue; }
+            this.skipWs(); row.push(cell); cell = ''; rows.push(row); row = []; continue;
+          }
           cell += '\\'; continue;
         }
         cell += this.s[this.i++];
@@ -595,6 +611,8 @@ function mEsc(e) {
     }
     if (cmd === 'cfrac') return '<span class="mfrac"><span class="mnum">' + this.readUnit() + '</span><span class="mden">' + this.readUnit() + '</span></span>';
     if (cmd === 'boldsymbol') return '<b>' + this.readUnit() + '</b>';
+    /* V410 — source uses a grouped large root index; keep its numeral visible. */
+    if (cmd === 'large') return '<span style="font-size:1.2em">' + this.readUnit() + '</span>';
     if (cmd === 'displaystyle' || cmd === 'textstyle' || cmd === 'scriptstyle' || cmd === 'scriptscriptstyle' || cmd === 'limits' || cmd === 'nolimits' || cmd === 'relax' || cmd === 'allowbreak') return '';
     if (cmd === 'quad') return '<span class="mspace2"></span>';
     if (cmd === 'qquad') return '<span class="mspace4"></span>';

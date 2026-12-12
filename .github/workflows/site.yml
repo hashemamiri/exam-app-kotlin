@@ -31,6 +31,10 @@ jobs:
         run: node scripts/check_g11_geometry_tracks.js
       - name: V409 Physics G11 contracts
         run: node scripts/check_g11_physics_tracks.js
+      - name: V410 Statistics G11 math-only cache and payload gate
+        run: node scripts/check_g11_statistics_tracks.js
+      - name: V410 Nested formula renderer regression
+        run: node scripts/check_v410_nested_math.js
       - name: Build index.html with anon key
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
