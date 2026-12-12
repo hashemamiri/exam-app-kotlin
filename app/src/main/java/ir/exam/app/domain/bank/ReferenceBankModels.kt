@@ -44,11 +44,12 @@ object ReferenceBankContract {
     private const val G10_ECON_REVISION = "economics-g10-1e4ac59b1902851b-v2"
     private const val G10_ARABIC_REVISION = "arabic-g10-e229a2fe0c5e2fb2-v1"
     private const val G11_CALCULUS_REVISION = "calculus-g11-9db169923c1bc3ab-v1"
+    private const val G11_GEOMETRY_REVISION = "geometry-g11-75b086057db46e22-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
             "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
-            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION else "")
+            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION else "")
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
