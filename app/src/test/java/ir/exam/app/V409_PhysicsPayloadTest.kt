@@ -11,9 +11,24 @@ import org.junit.Test
 
 /** Actual source fixtures in CI; all 19900 payloads when -Dphysics.payload is supplied locally. */
 class V409_PhysicsPayloadTest {
+    /** Absolute external payloads stay absolute; repository-relative paths use the actual repo root. */
+    private fun payloadFile(path: String): File {
+        val file = File(path)
+        if (file.isAbsolute) return file
+        val root = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .firstOrNull { File(it, "settings.gradle.kts").isFile }
+            ?: error("Repository root not found for relative payload path: $path")
+        return File(root, path)
+    }
+
+    @Test fun payloadPathsSupportRepositoryRelativeAndAbsoluteInputs() {
+        val relative = payloadFile("app/src/test/resources/v409_physics_payloads.json")
+        assertTrue(relative.isFile)
+        assertEquals(relative.canonicalFile, payloadFile(relative.absolutePath).canonicalFile)
+    }
     @Test fun realPayloadsKeepChoicesKeysFormulasAndImageRoles() {
         val all = System.getProperty("physics.payload")
-        val raw = if (all != null) File(all).readText() else
+        val raw = if (all != null) payloadFile(all).readText() else
             javaClass.getResource("/v409_physics_payloads.json")!!.readText()
         val rows = Json { ignoreUnknownKeys = true }.decodeFromString<Map<String, ReferenceBankQuestion>>(raw)
         val shapes = mutableMapOf<Int, Int>()
