@@ -42,9 +42,10 @@ object ReferenceBankContract {
 
     /** V404/V405 — اقتصاد: g10 فقط انسانی، g11 یازدهم معارف؛ نسخهٔ v2 (ردیف‌های g10 عوض شد + g11 تازه). */
     private const val G10_ECON_REVISION = "economics-g10-1e4ac59b1902851b-v2"
+    private const val G10_ARABIC_REVISION = "arabic-g10-e229a2fe0c5e2fb2-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
-            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION else "") +
+            "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
             "&e=" + G10_ECON_REVISION else "")
 
@@ -156,6 +157,9 @@ object ReferenceBankContract {
         ) eligible else if (row.grade == 10 && row.subject.trim() == "شیمی (1)" &&
             row.sharedBank == CHEM1_SHARED_BANK && row.track.isBlank() &&
             eligible.size == 2 && eligible.toSet() == CHEM1_SHARED_TRACKS
+        ) eligible else if (row.grade == 10 && row.subject.trim() == "عربی، زبان قرآن (۱)" &&
+            row.sharedBank == "arabic-g10-e229a2fe0c5e2fb2" && row.track.isBlank() &&
+            eligible.size == 2 && eligible.toSet() == setOf("ریاضی فیزیک", "علوم تجربی")
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             LANGUAGE_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS

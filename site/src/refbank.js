@@ -62,6 +62,13 @@
         eligible.length === 2 && chem1Wanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
+    // V406: exact Arabic G10 science/math bank; no humanities/Islamic-studies broadening.
+    var arabicWanted = ['ریاضی فیزیک', 'علوم تجربی'];
+    if (row.grade === 10 && String(row.subject || '').trim() === 'عربی، زبان قرآن (۱)' &&
+        row.shared_bank === 'arabic-g10-e229a2fe0c5e2fb2' && !String(row.track || '').trim() &&
+        eligible.length === 2 && arabicWanted.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
     // Approved G10 four-track banks (languages + geography V402 + negareh V403); no legacy broadening.
     var languageBanks = {
       'فارسی (1)': 'persian-g10-6aa123f7d2a886de',
@@ -336,9 +343,10 @@
      معارف) زیر علوم و معارف اسلامی. نسخهٔ v2 چون ردیف‌های کاتالوگ g10 عوض شد و
      کاتالوگ/سؤالات g11 تازه می‌آید؛ هر دو پایه &e= می‌گیرند تا کش کهنه سرو نشود. */
   var G10_ECON_REVISION = 'economics-g10-1e4ac59b1902851b-v2';
+  var G10_ARABIC_REVISION = 'arabic-g10-e229a2fe0c5e2fb2-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
-      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION : '') +
+      (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION + '&a=' + G10_ARABIC_REVISION : '') +
       (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
