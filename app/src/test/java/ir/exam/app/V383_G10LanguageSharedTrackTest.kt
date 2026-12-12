@@ -17,8 +17,14 @@ class V383_G10LanguageSharedTrackTest {
         for (path in listOf("catalog/g10.json", "catalog/g10-s1.json", "catalog/g10-s2.json", "questions/g10.json", "questions/g10.idx.json", "questions/g10.p209.json")) {
             assertTrue(ReferenceBankContract.shardUrl(path).contains("&r=languages-6aa123f7d2a886de-v1"))
         }
-        for (path in listOf("catalog/g1.json", "catalog/g11.json", "questions/g9.json", "questions/g100.json", "images/g10.webp")) {
+        for (path in listOf("catalog/g1.json", "questions/g9.json", "questions/g100.json", "images/g10.webp")) {
             assertEquals(path + "?v=" + ReferenceBankContract.SHARD_VERSION, ReferenceBankContract.shardUrl(path))
+        }
+        // Grade 11 has its own revisions; the grade-10-only revision must never leak into it.
+        for (path in listOf("catalog/g11.json", "catalog/g11-s5.json", "questions/g11.idx.json", "questions/g11.p1254.json")) {
+            val key = ReferenceBankContract.shardUrl(path)
+            assertTrue(path, key.startsWith(path + "?v=" + ReferenceBankContract.SHARD_VERSION))
+            assertFalse(path, key.contains("&r="))
         }
     }
     @Test fun exactFourTracksAndAliases() {

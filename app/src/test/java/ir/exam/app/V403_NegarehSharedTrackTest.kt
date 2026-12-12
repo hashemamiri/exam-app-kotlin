@@ -21,9 +21,15 @@ class V403_NegarehSharedTrackTest {
             assertTrue(path, ReferenceBankContract.shardUrl(path).contains("&t=tarih-g10-6d7e302c6a7caec-v1"))
             assertTrue(path, ReferenceBankContract.shardUrl(path).contains("&g=geography-g10-5ef2981d5ec6c254-v1"))
         }
-        for (path in listOf("catalog/g1.json", "catalog/g11.json", "questions/g9.json",
+        for (path in listOf("catalog/g1.json", "questions/g9.json",
             "questions/g100.json", "images/g10.webp")) {
             assertEquals(path + "?v=" + ReferenceBankContract.SHARD_VERSION, ReferenceBankContract.shardUrl(path))
+        }
+        // Grade 11 has its own revisions; the grade-10-only revision must never leak into it.
+        for (path in listOf("catalog/g11.json", "catalog/g11-s5.json", "questions/g11.idx.json", "questions/g11.p1254.json")) {
+            val key = ReferenceBankContract.shardUrl(path)
+            assertTrue(path, key.startsWith(path + "?v=" + ReferenceBankContract.SHARD_VERSION))
+            assertFalse(path, key.contains("&n="))
         }
     }
 
