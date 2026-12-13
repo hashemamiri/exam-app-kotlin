@@ -33,6 +33,10 @@ jobs:
         run: node scripts/check_g11_physics_tracks.js
       - name: V410 Statistics G11 math-only cache and payload gate
         run: node scripts/check_g11_statistics_tracks.js
+      - name: V411 physics science track and payload regression
+        run: node scripts/check_g11_physics_science_tracks.js
+      - name: V411 escaped ampersand renderer
+        run: node scripts/check_v411_escaped_ampersand.js
       - name: V410 Nested formula renderer regression
         run: node scripts/check_v410_nested_math.js
       - name: Build index.html with anon key

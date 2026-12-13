@@ -357,6 +357,8 @@ function mEsc(e) {
          Nested arrays keep their own separators and matching end token. */
       const rows = []; let row = [], cell = ''; const nested = [];
       while (!this.eof()) {
+        // V411: an escaped ampersand is literal content, never a column separator.
+        if (this.s.slice(this.i, this.i + 2) === '\\&') { cell += '\\&'; this.i += 2; continue; }
         const envToken = /^\\(begin|end)\s*\{([^{}]+)\}/.exec(this.s.slice(this.i));
         if (envToken) {
           const opening = envToken[1] === 'begin', name = envToken[2].trim();
