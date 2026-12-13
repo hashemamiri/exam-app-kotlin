@@ -1,6 +1,7 @@
 package ir.exam.app
 
 import ir.exam.app.domain.bank.ReferenceBankQuestion
+import ir.exam.app.ui.bank.toBankQuestionOption
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,7 +110,7 @@ class V360_8_OptionImagesTest {
         assertTrue("imageUrlsFromHtml(qHtml)" in models)
         val mapper = src("app/src/main/java/ir/exam/app/ui/bank/ReferenceBankMapper.kt")
         assertTrue("optionImages = optionImagesForDraft" in mapper)
-        assertTrue("questionImageUrls.take(8)" in mapper)
+        assertTrue("val qImages = questionImageUrls.take(16)" in mapper)
         val dialog = src("app/src/main/java/ir/exam/app/ui/bank/ReferenceBankDialog.kt")
         assertTrue("question.optionImageUrlsAt(i).forEach" in dialog)
         assertTrue("question.shardIsStale" in dialog)
@@ -124,4 +125,28 @@ class V360_8_OptionImagesTest {
         assertTrue("--selftest" in guard)
         assertTrue("--shard" in guard)
     }
+    @Test
+    fun mapperKeepsTenQuestionImagesAndExcludesOptionAndAnswerImages() {
+        val questionImages = (1..10).map { base + "stem-$it.webp" }
+        val answerImage = base + "answer-only.webp"
+        val optionsImages = listOf(base + "option-one.webp", base + "option-two.webp")
+        val question = ReferenceBankQuestion(
+            id = 412000010,
+            type = "multiple",
+            options = listOf("الف", "ب"),
+            qHtml = "<div>صورت " + questionImages.joinToString("") { "<img src=\"$it\">" } + "</div>",
+            answerHtml = "<div>پاسخ <img src=\"$answerImage\"></div>",
+            optionImages = optionsImages,
+            imageUrls = questionImages + optionsImages + answerImage,
+            correctIndex = 0
+        )
+        for (includeAnswer in listOf(true, false)) {
+            val draft = question.toBankQuestionOption(includeAnswer).question
+            assertEquals(questionImages, draft.images.map { it.uri })
+            assertEquals(optionsImages, draft.optionImages)
+            assertTrue(draft.images.none { it.uri in optionsImages || it.uri == answerImage })
+            assertEquals(if (includeAnswer) listOf(answerImage) else emptyList<String>(), draft.answerImages)
+        }
+    }
+
 }

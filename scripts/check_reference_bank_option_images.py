@@ -83,6 +83,18 @@ def validate_shard(path):
     return len(problems), problems, rows_with
 
 
+def mapper_keeps_question_image_roles(mapper):
+    """V412: pin the 16-image stem source, never the mixed/option/answer list.
+
+    Check the complete assignment up to aImages, not a substring that would
+    also accept `.take(16) + optionImageList` or a multiline `.plus(...)`.
+    """
+    assignment = re.search(r"\bval[ \t]+qImages[ \t]*=[ \t]*(.*?)\n[ \t]*val[ \t]+aImages\b", mapper, re.S)
+    if not assignment or not re.fullmatch(r"questionImageUrls\.take\([ \t]*16[ \t]*\)", assignment.group(1).strip()):
+        return False
+    return re.search(r"(?m)^[ \t]*images[ \t]*=[ \t]*qImages\.map[ \t]*\{[ \t]*MediaDraft\(uri[ \t]*=[ \t]*it\)[ \t]*\},[ \t]*$", mapper) is not None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shard", help="مسیر شارد questions/gN.json برای بررسی واقعی")
@@ -105,7 +117,7 @@ def main() -> int:
     ok("صورت سؤال فقط تصویرهای q_html را میگیرد", "imageUrlsFromHtml(qHtml)" in models)
     mapper = (ROOT / "app/src/main/java/ir/exam/app/ui/bank/ReferenceBankMapper.kt").read_text(encoding="utf-8")
     ok("نگاشت اپ تصویر گزینهها را میگذارد", "optionImages = optionImagesForDraft" in mapper)
-    ok("نگاشت اپ تصویر گزینهها را وارد متن سؤال نمیکند", "questionImageUrls.take(8)" in mapper)
+    ok("نگاشت اپ تصویر گزینهها را وارد متن سؤال نمیکند", mapper_keeps_question_image_roles(mapper))
     ref = (ROOT / "site/src/refbank.js").read_text(encoding="utf-8")
     ok("سایت option_html را میخواند", "p.option_html" in ref)
     ok("سایت option_html را رندر میکند", "p.option_html[i]" in ref)
@@ -152,6 +164,19 @@ def main() -> int:
 
     if args.selftest:
         print("\n=== خودآزمون ===")
+        # V412: accepting the new capacity must not weaken role isolation.
+        good_mapper = "val qImages = questionImageUrls.take(16)\nval aImages = answerImageUrls.take(12)\nimages = qImages.map { MediaDraft(uri = it) },\n"
+        bad_mappers = {
+            "old_eight_image_truncation": good_mapper.replace("take(16)", "take(8)"),
+            "mixed_image_urls": good_mapper.replace("questionImageUrls", "imageUrls"),
+            "option_images_appended": good_mapper.replace("take(16)", "take(16) + optionImageList.filterNotNull()"),
+            "answer_images_appended": good_mapper.replace("take(16)", "take(16) + answerImageUrls"),
+            "multiline_option_append": good_mapper.replace("take(16)", "take(16)\n    .plus(optionImageList.filterNotNull())"),
+            "draft_bypasses_filtered_list": good_mapper.replace("images = qImages.map", "images = imageUrls.map"),
+        }
+        ok("V412 ten-image stem capacity with strict image-role source", mapper_keeps_question_image_roles(good_mapper))
+        for name, bad_mapper in bad_mappers.items():
+            ok("V412 mapper rejects " + name, not mapper_keeps_question_image_roles(bad_mapper))
         good = {"1": {
             "options": ["الف", "ب"],
             "option_images": ["https://x/o1.webp", "https://x/o2.webp"],
