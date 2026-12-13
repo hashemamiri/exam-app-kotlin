@@ -349,10 +349,11 @@
   var G11_PHYSICS_REVISION = 'physics-g11-8a603abd1dc64308-v1';
   var G11_STATISTICS_REVISION = 'statistics-g11-602a47045cd439b0-v1';
   var G11_PHYSICS_SCIENCE_REVISION = 'physics-science-g11-e353d351b2c51fcb-v1';
+  var G11_MATH_SCIENCE_REVISION = 'math-science-g11-578deb98d4cfef4b-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
       (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION + '&a=' + G10_ARABIC_REVISION : '') +
-      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION : '');
+      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
@@ -649,7 +650,7 @@
       type: p.type || 'essay', text: textTokens, grade: p.grade || 0,
       subject: p.subject || '', topic: p.topic || '', difficulty: p.difficulty || 0,
       score: 1, options: optionTokens, correctIndex: p.correct_index == null ? null : p.correct_index,
-      expectedText: '', images: sp.question.slice(0, 8), optionImages: [],
+      expectedText: '', images: sp.question.slice(0, 16), optionImages: [],
       answerExplanation: inc ? answerTokens : '',
       answerImages: inc ? sp.answer.slice(0, 12) : []
     };
