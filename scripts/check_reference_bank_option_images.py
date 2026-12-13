@@ -206,6 +206,16 @@ def main() -> int:
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok("language sharing regression runner available", False, type(exc).__name__)
 
+    # V413: keep real biology payload draft/track/cache fixtures on existing CI.
+    try:
+        biology_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_g11_biology_science_tracks.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("V413 biology: source fixtures, manual types, cache and science-only track",
+           biology_test.returncode == 0, (biology_test.stdout + biology_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("biology regression runner available", False, type(exc).__name__)
+
     # Web-only answer rendering guard; exercised by existing site CI without workflow edits.
     try:
         answer_test = subprocess.run(
