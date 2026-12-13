@@ -10,6 +10,8 @@
 """
 import json
 import pathlib
+import struct
+import zlib
 import sys
 import tempfile
 
@@ -68,6 +70,22 @@ def ok(name, cond, extra=""):
         fails.append(name)
 
 
+def fixture_image_png():
+    """Deterministic, valid 64x64 RGBA PNG, above the production tiny-image cutoff.
+
+    Keep tinyGuard unchanged: a one-pixel image is not a visible-thumbnail
+    fixture. Build the PNG with stdlib and correct lengths/CRCs, no network.
+    """
+    size = 64
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    row = b"\x00" + bytes((30, 80, 180, 255)) * size
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * size))
+            + chunk(b"IEND", b""))
+
+
 def main():
     from playwright.sync_api import sync_playwright
 
@@ -80,16 +98,14 @@ def main():
     state.bank_categories = []
     state.bank_items = []
 
-    png_1x1 = bytes.fromhex(
-        "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-        "1f15c4890000000d4944415478da63f8cf0000040100a0b826ea0000000049454e44ae426082")
+    png_fixture = fixture_image_png()
 
     def storage(route):
         u = route.request.url
         if u.endswith((".webp", ".png", ".jpg", ".jpeg")):
-            # V366 — تصویر ساختگی معتبر؛ پیش‌تر همین مسیر JSON برمی‌گرداند و تصویر لود نمی‌شد
+            # V412 FIX2 — تصویر واقعی ۶۴×۶۴؛ fixture یک‌پیکسلی طبق سیاست ریزتصویر عمداً پنهان می‌شد
             return route.fulfill(status=200, content_type="image/png",
-                                 headers={"Access-Control-Allow-Origin": "*"}, body=png_1x1)
+                                 headers={"Access-Control-Allow-Origin": "*"}, body=png_fixture)
         if "catalog/g1.json" in u:
             body = json.dumps([FORMULA_ROW, HTML_ROW], ensure_ascii=False)
         elif "questions/g1.json" in u:
@@ -177,10 +193,16 @@ def main():
                 print("\n=== تصویر کوچک و بزرگنمایی عمومی ===")
                 # V366 — alt با شمارهٔ فارسی است («تصویر گزینه ۱»)؛ تطبیق پیشوندی
                 thumb = pv.locator("img[alt^='تصویر گزینه']").first
-                # V366 — تصویر با loading=lazy پایین پنجره است؛ تا اسکرول نشود «visible» نمی‌شود
+                # Load via real scrolling/clicks; never force a hidden image into view.
                 thumb.wait_for(state="attached", timeout=8000)
-                thumb.scroll_into_view_if_needed()
-                page.wait_for_timeout(400)
+                thumb.scroll_into_view_if_needed(timeout=8000)
+                thumb.wait_for(state="visible", timeout=8000)
+                page.wait_for_function("""() => {
+                    var img = document.querySelector('.refbank-preview img[alt^="تصویر گزینه"]');
+                    return !!img && img.complete && img.naturalWidth === 64 && img.naturalHeight === 64;
+                }""", timeout=8000)
+                ok("تصویر آزمون سالم است و سیاست ریزتصویر آن را پنهان نکرده",
+                   thumb.evaluate("e => e.naturalWidth === 64 && e.naturalHeight === 64 && e.getAttribute('data-tiny') !== '1' && getComputedStyle(e).display !== 'none'"))
                 thumb_style = thumb.evaluate("e => ({maxWidth: e.style.maxWidth, maxHeight: e.style.maxHeight, cursor: e.style.cursor})")
                 ok("تصویر گزینه کوچک و کلیکخور است",
                    thumb_style["maxWidth"] != "" and thumb_style["maxHeight"] != "" and thumb_style["cursor"] == "zoom-in",
