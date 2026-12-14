@@ -216,6 +216,16 @@ def main() -> int:
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok("environment regression runner available", False, type(exc).__name__)
 
+    # V416: exact science/math geology bank and real source regression fixtures.
+    try:
+        geology_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_g11_geology_tracks.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("V416 geology: shared science/math, scoped cache and real source fixtures",
+           geology_test.returncode == 0, (geology_test.stdout + geology_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("geology regression runner available", False, type(exc).__name__)
+
     # V414: actual chemistry fixtures on both existing CI gates.
     try:
         chemistry_test = subprocess.run(

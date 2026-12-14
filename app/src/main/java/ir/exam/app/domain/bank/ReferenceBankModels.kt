@@ -52,11 +52,12 @@ object ReferenceBankContract {
     private const val G11_BIOLOGY_SCIENCE_REVISION = "biology-science-g11-e95aeee5ca1c6e1d-v1"
     private const val G11_CHEMISTRY_SCIENCE_REVISION = "chemistry-science-g11-d26bc2ea1fc73ebb-v1"
     private const val G11_ENVIRONMENT_REVISION = "environment-g11-1516495c4f1dec2a-v1"
+    private const val G11_GEOLOGY_REVISION = "geology-g11-a17fbf9cb9d59f82-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
             "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
-            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION else "")
+            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION + "&v416=" + G11_GEOLOGY_REVISION else "")
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -175,6 +176,9 @@ object ReferenceBankContract {
         ) eligible else if (row.grade == 11 && row.subject.trim() == "انسان و محیط زیست" &&
             row.sharedBank == "environment-g11-1516495c4f1dec2a" && row.track.isBlank() &&
             eligible.size == 4 && eligible.toSet() == LANGUAGE_SHARED_TRACKS
+        ) eligible else if (row.grade == 11 && row.subject.trim() == "زمین‌شناسی" &&
+            row.sharedBank == "geology-g11-a17fbf9cb9d59f82" && row.track.isBlank() &&
+            eligible.size == 2 && eligible.toSet() == setOf("ریاضی فیزیک", "علوم تجربی")
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             HUMANITIES_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 2 && eligible.toSet() == HUMANITIES_SHARED_TRACKS
