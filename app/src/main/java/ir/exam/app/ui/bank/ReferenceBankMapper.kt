@@ -32,7 +32,7 @@ internal fun ReferenceBankQuestion.toBankQuestionOption(
     val safeType = if (kind == QuestionType.MULTIPLE_CHOICE &&
         (options.size < 2 || (optionsBlank && !hasOptionImages))) QuestionType.ESSAY else kind
     // V360.8 — تصویر گزینهها فقط به همان گزینه وصل میشود، نه به متن سؤال.
-    val qImages = questionImageUrls.take(16)
+    val qImages = questionImageUrls.take(questionImageLimit)
     val aImages = answerImageUrls.take(12)
     val optionImagesForDraft = if (safeType == QuestionType.MULTIPLE_CHOICE)
         options.indices.map { index -> optionImageList.getOrNull(index) } else emptyList()

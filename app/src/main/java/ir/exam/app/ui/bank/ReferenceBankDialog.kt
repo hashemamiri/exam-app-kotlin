@@ -353,7 +353,7 @@ private fun ReferenceBankResults(
                         }
                         if (detail != null) {
                             NativeMathText(source = detail.displayText, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
-                            detail.questionImageUrls.take(16).forEach { url ->
+                            detail.questionImageUrls.take(detail.questionImageLimit).forEach { url ->
                                 RefBankImage(
                                     url = url, contentDescription = "تصویر سؤال",
                                     modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
@@ -487,7 +487,7 @@ private fun ReferenceBankPreview(
                     source = question.displayText,
                     fontSize = MaterialTheme.typography.bodyMedium.fontSize
                 )
-                question.questionImageUrls.take(16).forEach { url ->
+                question.questionImageUrls.take(question.questionImageLimit).forEach { url ->
                     RefBankImage(
                         url = url,
                         contentDescription = null,

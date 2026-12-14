@@ -90,7 +90,7 @@ def mapper_keeps_question_image_roles(mapper):
     also accept `.take(16) + optionImageList` or a multiline `.plus(...)`.
     """
     assignment = re.search(r"\bval[ \t]+qImages[ \t]*=[ \t]*(.*?)\n[ \t]*val[ \t]+aImages\b", mapper, re.S)
-    if not assignment or not re.fullmatch(r"questionImageUrls\.take\([ \t]*16[ \t]*\)", assignment.group(1).strip()):
+    if not assignment or not re.fullmatch(r"questionImageUrls\.take\([ \t]*(?:16|questionImageLimit)[ \t]*\)", assignment.group(1).strip()):
         return False
     return re.search(r"(?m)^[ \t]*images[ \t]*=[ \t]*qImages\.map[ \t]*\{[ \t]*MediaDraft\(uri[ \t]*=[ \t]*it\)[ \t]*\},[ \t]*$", mapper) is not None
 
@@ -215,6 +215,13 @@ def main() -> int:
            environment_test.returncode == 0, (environment_test.stdout + environment_test.stderr)[-200:])
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok("environment regression runner available", False, type(exc).__name__)
+
+    # V417: four-track English, approved manual anomalies and exact17-image preservation.
+    try:
+        english_test = subprocess.run(["node", str(ROOT / "scripts/check_g11_english_tracks.js")], capture_output=True, text=True, timeout=120)
+        ok("V417 English: four tracks, scoped cache and all17 note images", english_test.returncode == 0, (english_test.stdout + english_test.stderr)[-200:])
+    except Exception as exc:
+        ok("English regression runner available", False, type(exc).__name__)
 
     # V416: exact science/math geology bank and real source regression fixtures.
     try:

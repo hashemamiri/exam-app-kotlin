@@ -97,6 +97,13 @@
         eligible.length === 2 && geologyTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
       return eligible;
     }
+    // V417: exact four-track grade11 English bank; no widening other rows.
+    var englishTracks = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
+    if (row.grade === 11 && String(row.subject || '').trim() === 'زبان انگلیسی' &&
+        row.shared_bank === 'english-g11-df200f4ec1dfc45d' && !String(row.track || '').trim() &&
+        eligible.length === 4 && englishTracks.every(function (t) { return eligible.indexOf(t) >= 0; })) {
+      return eligible;
+    }
     // V384: exact two-track membership, explicit lesson and archive marker.
     /* V405 — «اقتصاد» از این نقشه خارج شد: g10 با track صریح «انسانی» و g11 با
        track صریح «علوم و معارف اسلامی» ثبت می‌شود (مسیر عادیِ track، بدون عضویت دو رشته). */
@@ -368,10 +375,11 @@
   var G11_CHEMISTRY_SCIENCE_REVISION = 'chemistry-science-g11-d26bc2ea1fc73ebb-v1';
   var G11_ENVIRONMENT_REVISION = 'environment-g11-1516495c4f1dec2a-v1';
   var G11_GEOLOGY_REVISION = 'geology-g11-a17fbf9cb9d59f82-v1';
+  var G11_ENGLISH_REVISION = 'english-g11-df200f4ec1dfc45d-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
       (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION + '&a=' + G10_ARABIC_REVISION : '') +
-      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION : '');
+      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION + '&v417=' + G11_ENGLISH_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا
@@ -656,6 +664,11 @@
       .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
       .replace(/[\u200c\u00a0]/g, ' ').replace(/\s+/g, ' ').trim();
   }
+  // Only the approved17-image English note; all other rows retain existing16-image cap.
+  function questionImageLimit(p) {
+    return p && Number(p.id) === 417003790 && p.grade === 11 && p.subject === 'زبان انگلیسی' &&
+      p.shared_bank === 'english-g11-df200f4ec1dfc45d' && p.type === 'essay' ? 17 : 16;
+  }
   function draft(p, includeAnswer) {
     if (!referenceSelectable(p)) throw new Error('REFERENCE_QUESTION_QUARANTINED');
     var inc = includeAnswer !== false, sp = splitImages(p);
@@ -668,7 +681,7 @@
       type: p.type || 'essay', text: textTokens, grade: p.grade || 0,
       subject: p.subject || '', topic: p.topic || '', difficulty: p.difficulty || 0,
       score: 1, options: optionTokens, correctIndex: p.correct_index == null ? null : p.correct_index,
-      expectedText: '', images: sp.question.slice(0, 16), optionImages: [],
+      expectedText: '', images: sp.question.slice(0, questionImageLimit(p)), optionImages: [],
       answerExplanation: inc ? answerTokens : '',
       answerImages: inc ? sp.answer.slice(0, 12) : []
     };
@@ -1067,7 +1080,7 @@
              پایه‌هایی که شارد صفحه‌ای ندارند فقط فهرست دارند و پیش‌تر کارتشان بی‌تصویر می‌ماند. */
           if (Array.isArray(r.image_urls) && r.image_urls.length) {
             var strip = el('div', {class: 'ref-rows-imgs'});
-            r.image_urls.slice(0, 6).forEach(function (u) {
+            r.image_urls.slice(0, questionImageLimit(r) === 17 ? 17 : 6).forEach(function (u) {
               if (u) strip.appendChild(el('img', {src: u, alt: 'تصویر سؤال', loading: 'lazy', class: 'ref-q-img',
                 style: 'max-width:100%;height:auto;border-radius:10px;margin:6px 0'}));
             });
