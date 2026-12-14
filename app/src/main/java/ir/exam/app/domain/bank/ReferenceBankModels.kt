@@ -22,6 +22,10 @@ object ReferenceBankContract {
     const val MAX_GRADE = 12
     const val PAGE_SIZE = 25
 
+    /** Display-only alias. Canonical subject/filter/draft values stay unchanged. */
+    fun subjectDisplayLabel(grade: Int, subject: String): String =
+        if (grade == 11 && subject.trim() == "زبان انگلیسی") "انگلیسی 2" else subject
+
     /** V360.9 — کلید نسخهٔ شارد؛ کش لبه و مرورگر را دور میزند. */
     const val SHARD_VERSION = "physics-g10-shared-v1"
 

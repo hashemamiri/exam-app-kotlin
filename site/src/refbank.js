@@ -559,6 +559,10 @@
     rows.forEach(function (r) { var v = String(r[key] || '').trim(); if (v && !seen[v]) { seen[v] = 1; out.push(v); } });
     return out.sort(function (a, b) { return a.localeCompare(b, 'fa'); });
   }
+  // Display-only alias: never change catalog values, filters, draft fields or storage keys.
+  function subjectDisplayLabel(grade, subject) {
+    return Number(grade) === 11 && String(subject || '').trim() === 'زبان انگلیسی' ? 'انگلیسی 2' : subject;
+  }
   function gradeLabel(g) { return Number(g) === 0 ? 'همهٔ پایه‌ها' : 'پایهٔ ' + fa(g); }
   /* V376 — در پایهٔ دهم هیچ سؤالی با رشتهٔ «عمومی» نیست؛ پیشنهاد آن کاربر را به
      صفر سطر می‌برد. بقیهٔ رشته‌ها (از جمله معارف اسلامی) می‌مانند. */
@@ -832,7 +836,7 @@
         draw();
       }));
 
-      body.appendChild(selectBox('درس', [''].concat(subjectOptions()), st.subject, function (x) { return x || 'همهٔ درس‌ها'; }, function (v) {
+      body.appendChild(selectBox('درس', [''].concat(subjectOptions()), st.subject, function (x) { return x ? subjectDisplayLabel(st.grade, x) : 'همهٔ درس‌ها'; }, function (v) {
         st.subject = v; st.chapter = ''; st.page = 0; draw();
       }));
       body.appendChild(selectBox('فصل', [''].concat(chapterOptions()), st.chapter, function (x) { return x || 'همهٔ فصل‌ها'; }, function (v) {
@@ -1007,7 +1011,7 @@
       return String((r && (r.area || r.area_fa || r.cognitive || r.level)) || '').trim();
     }
     function metaText(r) {
-      var bits = ['پایه ' + fa(r.grade || st.grade || 1), r.subject, r.chapter, r.type_fa, r.difficulty_fa];
+      var bits = ['پایه ' + fa(r.grade || st.grade || 1), subjectDisplayLabel(r.grade || st.grade, r.subject), r.chapter, r.type_fa, r.difficulty_fa];
       var lv = levelOf(r);
       if (lv) bits.push(lv);
       return bits.filter(Boolean).join(' · ');

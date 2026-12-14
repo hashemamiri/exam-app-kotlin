@@ -288,7 +288,7 @@ private fun ReferenceBankFilter(
                 state.referenceTrackOptions.filter { it.isNotBlank() }.map { it to it }
             RefDropdown("رشته", state.referenceTrack, trackOptions, viewModel::setReferenceTrack)
         }
-        val subjectOptions = listOf("" to "همهٔ درس‌ها") + state.referenceSubjectOptions.map { it to it }
+        val subjectOptions = listOf("" to "همهٔ درس‌ها") + state.referenceSubjectOptions.map { it to ReferenceBankContract.subjectDisplayLabel(state.referenceGrade, it) }
         RefDropdown("درس", state.referenceSubject, subjectOptions, viewModel::setReferenceSubject)
         val chapterOptions = listOf("" to "همهٔ فصل‌ها") + state.referenceChapterOptions.map { it to it }
         RefDropdown("فصل", state.referenceChapter, chapterOptions, viewModel::setReferenceChapter)
@@ -346,7 +346,7 @@ private fun ReferenceBankResults(
                                 onCheckedChange = { viewModel.toggleReferencePick(row.id) }
                             )
                             val meta = listOf(
-                                "پایه ${row.grade}", row.subject, row.chapter, row.typeFa,
+                                "پایه ${row.grade}", ReferenceBankContract.subjectDisplayLabel(row.grade, row.subject), row.chapter, row.typeFa,
                                 row.difficultyFa, row.area.takeIf { it.isNotBlank() }
                             ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
                             Text(meta, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
@@ -465,7 +465,7 @@ private fun ReferenceBankPreview(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    listOf(question.subject, question.chapter, question.typeFa, question.difficultyFa)
+                    listOf(ReferenceBankContract.subjectDisplayLabel(question.grade, question.subject), question.chapter, question.typeFa, question.difficultyFa)
                         .filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall
                 )
