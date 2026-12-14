@@ -561,7 +561,7 @@
   }
   // Display-only alias: never change catalog values, filters, draft fields or storage keys.
   function subjectDisplayLabel(grade, subject) {
-    return Number(grade) === 11 && String(subject || '').trim() === 'زبان انگلیسی' ? 'انگلیسی 2' : subject;
+    return Number(grade) === 11 && String(subject || '').trim() === 'زبان انگلیسی' ? 'انگلیسی (۲)' : subject;
   }
   function gradeLabel(g) { return Number(g) === 0 ? 'همهٔ پایه‌ها' : 'پایهٔ ' + fa(g); }
   /* V376 — در پایهٔ دهم هیچ سؤالی با رشتهٔ «عمومی» نیست؛ پیشنهاد آن کاربر را به
