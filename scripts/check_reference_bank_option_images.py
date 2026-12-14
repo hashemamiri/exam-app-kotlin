@@ -206,6 +206,16 @@ def main() -> int:
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok("language sharing regression runner available", False, type(exc).__name__)
 
+    # V415: exact four-track shared membership and full621 actual payload draft gate.
+    try:
+        environment_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_g11_environment_tracks.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("V415 environment: shared four tracks, scoped cache and621 actual payloads",
+           environment_test.returncode == 0, (environment_test.stdout + environment_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("environment regression runner available", False, type(exc).__name__)
+
     # V414: actual chemistry fixtures on both existing CI gates.
     try:
         chemistry_test = subprocess.run(
