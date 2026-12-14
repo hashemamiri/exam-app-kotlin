@@ -50,11 +50,12 @@ object ReferenceBankContract {
     private const val G11_PHYSICS_SCIENCE_REVISION = "physics-science-g11-e353d351b2c51fcb-v1"
     private const val G11_MATH_SCIENCE_REVISION = "math-science-g11-578deb98d4cfef4b-v1"
     private const val G11_BIOLOGY_SCIENCE_REVISION = "biology-science-g11-e95aeee5ca1c6e1d-v1"
+    private const val G11_CHEMISTRY_SCIENCE_REVISION = "chemistry-science-g11-d26bc2ea1fc73ebb-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
             "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
-            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION else "")
+            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION else "")
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"

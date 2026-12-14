@@ -206,6 +206,16 @@ def main() -> int:
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok("language sharing regression runner available", False, type(exc).__name__)
 
+    # V414: actual chemistry fixtures on both existing CI gates.
+    try:
+        chemistry_test = subprocess.run(
+            ["node", str(ROOT / "scripts/check_g11_chemistry_science_tracks.js")],
+            cwd=ROOT, capture_output=True, text=True, timeout=60)
+        ok("V414 chemistry: source fixtures, notes, manual warnings and science-only cache",
+           chemistry_test.returncode == 0, (chemistry_test.stdout + chemistry_test.stderr)[-200:])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        ok("chemistry regression runner available", False, type(exc).__name__)
+
     # V413: keep real biology payload draft/track/cache fixtures on existing CI.
     try:
         biology_test = subprocess.run(
