@@ -60,11 +60,12 @@ object ReferenceBankContract {
     private const val G11_ENGLISH_REVISION = "english-g11-df200f4ec1dfc45d-v1"
     private const val G11_FARSI_WRITING_REVISION = "farsi-negarsh-g11-v418-v1"
     private const val G11_DINI_ARABIC_REVISION = "dini-arabic-g11-v419-v1"
+    private const val G11_HUMANITIES_REVISION = "humanities-g11-v420-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
             "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
-            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION + "&v416=" + G11_GEOLOGY_REVISION + "&v417=" + G11_ENGLISH_REVISION + "&v418=" + G11_FARSI_WRITING_REVISION + "&v419=" + G11_DINI_ARABIC_REVISION else "")
+            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION + "&v416=" + G11_GEOLOGY_REVISION + "&v417=" + G11_ENGLISH_REVISION + "&v418=" + G11_FARSI_WRITING_REVISION + "&v419=" + G11_DINI_ARABIC_REVISION + "&v420=" + G11_HUMANITIES_REVISION else "")
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -197,6 +198,11 @@ object ReferenceBankContract {
             ((row.subject.trim() == "دین و زندگی (۲)" && row.sharedBank == "dini2-g11-bb0bf906070ac2e7") ||
              (row.subject.trim() == "عربی، زبان قرآن (۲)" && row.sharedBank == "arabic2-g11-09decd28d32dfcad")) &&
             eligible.size == 2 && eligible.toSet() == setOf("ریاضی فیزیک", "علوم تجربی")
+        ) eligible else if (row.grade == 11 && row.track.isBlank() &&
+            ((row.subject.trim() == "فلسفه" && row.sharedBank == "philosophy-g11-b7cbcd2a85985905") ||
+             (row.subject.trim() == "ریاضی و آمار (۲)" && row.sharedBank == "mathstats2-g11-6c1d3ca50e8a62a9") ||
+             (row.subject.trim() == "علوم و فنون ادبی (۲)" && row.sharedBank == "literary2-g11-69bd38839b544e45")) &&
+            eligible.size == 2 && eligible.toSet() == setOf("انسانی", "علوم و معارف اسلامی")
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             HUMANITIES_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 2 && eligible.toSet() == HUMANITIES_SHARED_TRACKS
