@@ -509,6 +509,18 @@ private fun AppearanceSection(settings: AppearanceSettings, viewModel: ProfileSe
                 Text("بازگردانی تنظیمات ظاهری")
             }
         }
+        // V423 — صفحهٔ «تست اتصال به سرور» در کد بود ولی هیچ منویی آن را نشان نمی‌داد؛
+        // حالا از همین‌جا باز می‌شود و گزارش‌اش (همراه با آخرین خطاهای ثبت‌شده) کپی می‌شود.
+        item {
+            var showNetDiag by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = { showNetDiag = !showNetDiag },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showNetDiag) "بستن تست اتصال به سرور" else "تست اتصال به سرور")
+            }
+            if (showNetDiag) NetworkDiagnosticsCard()
+        }
     }
 }
 

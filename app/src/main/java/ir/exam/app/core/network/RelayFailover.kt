@@ -32,9 +32,22 @@ class RelayFailoverInterceptor : Interceptor {
         if (!isIdempotent(request.method)) return chain.proceed(request)
         if (request.header(RETRY_HEADER) != null) return chain.proceed(request)
 
+        // V423 — جعبهٔ سیاه: هر شکست و هر پاسخ ۵xx و هر درخواست کند ثبت می‌شود.
+        val started = System.currentTimeMillis()
         return try {
-            chain.proceed(request)
+            val response = chain.proceed(request)
+            NetworkFailureLog.recordResponse(
+                request.url.toString(),
+                response.code,
+                System.currentTimeMillis() - started
+            )
+            response
         } catch (network: IOException) {
+            NetworkFailureLog.recordFailure(
+                request.url.toString(),
+                network,
+                System.currentTimeMillis() - started
+            )
             val rewritten = runCatching { SupabaseRouter.migrateUrl(request.url.toString()) }.getOrNull()
                 ?: throw network
             if (rewritten == request.url.toString()) throw network

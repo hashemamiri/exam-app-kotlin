@@ -144,8 +144,15 @@ object SupabaseRouter {
         return configured.ifEmpty { DEFAULT_RELAYS }
     }
 
-    /** ترتیب تلاش: مسیرهای جایگزین، سپس اتصال مستقیم. */
-    fun candidates(): List<String> = (relayBases() + directBase)
+    /**
+     * ترتیب تلاش: **اول اتصال مستقیم**، سپس مسیرهای جایگزین.
+     *
+     * V423 — چرا ترتیب عوض شد: سایت همان سرویس را روی همین شبکه سالم باز می‌کند و سایت از
+     * اتصال مستقیم به پروژه استفاده می‌کند؛ ولی اپ اول پل‌ها را امتحان می‌کرد و اگر پل کند یا
+     * نیمه‌کار بود، همهٔ صفحه‌ها «خطای سرور» می‌گرفتند. حالا مسیر مستقیم اولویت دارد و اگر در
+     * سنجش پاسخ نداد یا درخواستی روی آن شکست خورد، همان میان‌گیر، مسیر بعدی را فعال می‌کند.
+     */
+    fun candidates(): List<String> = (listOf(directBase) + relayBases())
         .filter { it.isNotBlank() }
         .distinct()
 
@@ -421,6 +428,9 @@ object SupabaseRouter {
         lines += "فهرست مسیرها: " + candidates().joinToString(" , ")
         lines += "نشانی تثبیت‌شده: " + RelayDns.PINNED.keys.joinToString(" , ")
         lines += "نوع انتخاب: " + (manualBase()?.let { "دستی" } ?: "خودکار")
+        // V423 — شاهد واقعی: آخرین خطاها و کندی‌های ثبت‌شده روی همین دستگاه.
+        lines += "— آخرین خطا/کندی شبکه —"
+        lines += NetworkFailureLog.report()
         lastProbe.forEach { p ->
             val kind = if (p.base.equals(directBase, true)) "مستقیم" else "جایگزین"
             lines += "$kind | ${p.ok.let { if (it) "سالم" else "ناموفق" }} | ${p.ms}ms | ${p.detail} | ${p.base}"
