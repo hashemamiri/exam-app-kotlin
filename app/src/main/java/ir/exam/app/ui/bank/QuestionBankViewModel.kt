@@ -22,10 +22,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import ir.exam.app.domain.bank.ReferenceBankFilterFacets
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 
 data class QuestionBankUiState(
     val loading: Boolean = true,
@@ -104,8 +107,11 @@ data class QuestionBankUiState(
     val referenceTracksVisible: Boolean
         get() = referenceGrade >= ReferenceBankContract.TRACK_MIN_GRADE
 
+    private val referenceOptionRows: List<ReferenceBankRow>
+        get() = if (referenceRows.isEmpty()) ReferenceBankFilterFacets.rows else referenceRows
+
     val referenceTrackOptions: List<String>
-        get() = if (!referenceTracksVisible) emptyList() else referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
+        get() = if (!referenceTracksVisible) emptyList() else referenceOptionRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
             .asSequence().filter { it.grade == referenceGrade }
             .flatMap { ReferenceBankContract.rowTracks(it).asSequence() }.filter { it.isNotBlank() }
             .distinct().sorted().toList()
@@ -114,7 +120,7 @@ data class QuestionBankUiState(
     val referenceSubjectOptions: List<String>
         get() {
             if (referenceGrade == 0) return emptyList()
-            return referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
+            return referenceOptionRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
                 .filter { it.grade == referenceGrade && ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .map { it.subject.trim() }.filter { it.isNotBlank() }.distinct().sorted()
         }
@@ -123,8 +129,8 @@ data class QuestionBankUiState(
     val referenceChapterOptions: List<String>
         get() {
             if (referenceSubject.isBlank()) return emptyList()
-            return referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
-                .filter { ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
+            return referenceOptionRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }
+                .filter { (referenceGrade == 0 || it.grade == referenceGrade) && ReferenceBankContract.rowMatchesTrack(it, referenceTrack) }
                 .filter { it.subject.trim() == referenceSubject }
                 .map { it.chapter.trim() }.filter { it.isNotBlank() }.distinct().sorted()
         }
@@ -133,7 +139,7 @@ data class QuestionBankUiState(
     val referenceTypeOptions: List<String>
         get() {
             val base = listOf("تستی", "تشریحی", "جایخالی", "صحیح/غلط", "دستهبندی", "مرتبسازی", "کوتاهپاسخ")
-            val fromRows = referenceRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }.map { it.typeFa }.filter { it.isNotBlank() }
+            val fromRows = referenceOptionRows.filter { ReferenceBankSelectionPolicy.isSelectable(it.id, it.grade, referenceGrade) }.map { it.typeFa }.filter { it.isNotBlank() }
             return (base + fromRows).distinct().sorted()
         }
 
@@ -186,7 +192,8 @@ class QuestionBankViewModel(
         SupabaseExamBuilderRepository(context.applicationContext),
     // V370 — کش دیسکی شاردها در cacheDir؛ بدون آن هر باز کردن بانک همه‌چیز را از نو می‌گرفت.
     private val referenceRepository: ReferenceBankRepository =
-        ReferenceBankRepository(cacheDir = context.applicationContext.cacheDir)
+        ReferenceBankRepository(cacheDir = context.applicationContext.cacheDir),
+    private val loadPersonalOnInit: Boolean = true
 ) : ViewModel() {
     private val _state = MutableStateFlow(QuestionBankUiState())
     private val referenceQuestionCache = mutableMapOf<Int, Map<String, ReferenceBankQuestion>>()
@@ -195,7 +202,10 @@ class QuestionBankViewModel(
     private var referenceWarmGeneration = 0
     val state = _state.asStateFlow()
 
-    init { load() }
+    init { if (loadPersonalOnInit) load() }
+
+    /** Standalone reference host owns this VM; no personal-bank RPC or work after dismissal. */
+    fun closeReferenceSession() { viewModelScope.cancel() }
 
     // V227 — بازخوانی با کشیدن صفحه: پرچم جداگانهٔ refreshing (نه loading که با حافظهٔ موقت false می‌ماند و نه actionLoading)؛
     // یک بازخوانی هم‌زمان، حداقل ۵۰۰ms نمایش تا نشانگر Material3 بین حالت‌ها گیر نکند.
@@ -292,7 +302,7 @@ class QuestionBankViewModel(
     // ------------------------------------------------------------------
 
     fun openReferenceBank(open: Boolean) {
-        if (!open) invalidateReferenceWarm()
+        invalidateReferenceWarm()
         _state.update {
             it.copy(
                 referenceOpen = open,
@@ -300,7 +310,7 @@ class QuestionBankViewModel(
                 referenceResultsOpen = if (open) false else it.referenceResultsOpen
             )
         }
-        if (open && _state.value.referenceRows.isEmpty()) loadReferenceCatalog()
+        // V424: all filter options are local; fetch only after confirmation.
     }
 
     /** V390 — هر تغییر فیلتر، پیش‌بارگذاری «یک صفحه جلوتر» را باطل می‌کند. */
@@ -308,6 +318,10 @@ class QuestionBankViewModel(
         referenceWarmGeneration++
         referenceWarmJob?.cancel()
         referenceWarmJob = null
+        referenceCatalogGeneration++
+        referenceCatalogJob?.cancel()
+        referenceDetailsJob?.cancel()
+        _state.update { it.copy(referenceLoading = false, referenceDetailsLoading = false) }
     }
 
     fun setReferenceGrade(grade: Int) {
@@ -330,7 +344,7 @@ class QuestionBankViewModel(
                 referenceError = null
             )
         }
-        loadReferenceCatalog()
+        referenceCatalogLoadedGrade = null
     }
 
     fun setReferenceTrack(value: String) {
@@ -386,17 +400,24 @@ class QuestionBankViewModel(
         _state.value.referenceAnswerOverrides[id] ?: _state.value.referenceIncludeAnswer
 
     /** V360.5 — آیکن فیلتر، همان پنجرهٔ کشویی را برمیگرداند. */
-    fun openReferenceFilter() = _state.update { it.copy(referenceResultsOpen = false) }
+    fun openReferenceFilter() {
+        invalidateReferenceWarm()
+        _state.update { it.copy(referenceResultsOpen = false) }
+    }
 
     /** V390 — تأیید فیلتر: صفحهٔ اول بلافاصله؛ فقط یک صفحه جلوتر پیش‌بارگذاری می‌شود. */
     fun applyReferenceFilter() {
+        invalidateReferenceWarm()
         _state.update { it.copy(referenceResultsOpen = true, referencePage = 0, referenceError = null) }
-        loadReferenceQuestionDetails()
+        if (referenceCatalogLoadedGrade == _state.value.referenceGrade) loadReferenceQuestionDetails()
+        else loadReferenceCatalog()
     }
 
     /** V389 — بارگذاری جزئیات یک صفحه؛ پایه‌های همان صفحه هم‌زمان خوانده می‌شوند. */
     private suspend fun loadReferencePageDetails(pageIndex: Int, foreground: Boolean): Boolean {
         val snapshot = _state.value
+        val generation = referenceWarmGeneration
+        if (!snapshot.referenceResultsOpen || snapshot.referenceLoading) return false
         // V369 — فقط پایه‌های همین صفحه؛ قبلاً با «همهٔ پایه‌ها» هر ۱۲ شارد خوانده می‌شد.
         val pageRows = snapshot.referenceFiltered
             .drop(pageIndex * snapshot.referencePageSize)
@@ -409,7 +430,6 @@ class QuestionBankViewModel(
             val have = referenceQuestionCache[grade]
             rowsByGrade[grade].orEmpty().any { have?.containsKey(it.id.toString()) != true }
         }
-        if (missing.isEmpty()) return true
         if (foreground) _state.update { it.copy(referenceDetailsLoading = true, referenceDetailsError = null) }
         val failures = mutableListOf<String>()
         coroutineScope {
@@ -417,11 +437,15 @@ class QuestionBankViewModel(
                 val needIds = rowsByGrade[grade].orEmpty().map { it.id }
                 runCatching { referenceRepository.questions(grade, needIds) }
                     .onSuccess { fetched ->
+                        coroutineContext.ensureActive()
+                        if (generation != referenceWarmGeneration) return@onSuccess
                         referenceQuestionCache[grade] = referenceQuestionCache[grade].orEmpty() + fetched
                     }
                     .onFailure { failures += safeBankError(it) }
             } }.awaitAll()
         }
+        coroutineContext.ensureActive()
+        if (generation != referenceWarmGeneration || !_state.value.referenceResultsOpen) return false
         val details = mutableMapOf<Long, ReferenceBankQuestion>()
         grades.forEach { grade ->
             val shard = referenceQuestionCache[grade].orEmpty()
@@ -439,10 +463,14 @@ class QuestionBankViewModel(
         return failures.isEmpty()
     }
 
-    fun loadReferenceQuestionDetails() = viewModelScope.launch {
-        val page = _state.value.referencePage
-        if (!loadReferencePageDetails(pageIndex = page, foreground = true)) return@launch
-        prefetchReferencePage(page + 1)
+    private var referenceDetailsJob: Job? = null
+    fun loadReferenceQuestionDetails() {
+        referenceDetailsJob?.cancel()
+        referenceDetailsJob = viewModelScope.launch {
+            val page = _state.value.referencePage
+            if (!loadReferencePageDetails(pageIndex = page, foreground = true)) return@launch
+            prefetchReferencePage(page + 1)
+        }
     }
 
     /**
@@ -478,10 +506,12 @@ class QuestionBankViewModel(
     fun clearReferencePicks() = _state.update { it.copy(referencePicked = emptySet()) }
 
     /** V360.5 — پایهٔ «همه» یعنی فقط شاردهایی که واقعاً بارگذاری شدهاند. */
+    private var referenceCatalogLoadedGrade: Int? = null
     private var referenceCatalogGeneration = 0
     private var referenceCatalogJob: Job? = null
 
     fun loadReferenceCatalog() {
+        if (!_state.value.referenceResultsOpen) return
         val generation = ++referenceCatalogGeneration
         referenceCatalogJob?.cancel()
         referenceCatalogJob = viewModelScope.launch {
@@ -527,6 +557,11 @@ class QuestionBankViewModel(
                                 referenceError = safeBankError(e))
                         }
                     }
+            }
+            coroutineContext.ensureActive()
+            if (generation == referenceCatalogGeneration && _state.value.referenceResultsOpen && _state.value.referenceError == null) {
+                referenceCatalogLoadedGrade = grade
+                loadReferenceQuestionDetails()
             }
         }
     }

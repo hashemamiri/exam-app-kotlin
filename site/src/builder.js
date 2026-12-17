@@ -1692,9 +1692,66 @@
       m.appendChild(out);
       bg.appendChild(m); document.body.appendChild(bg); run();
     }
-    async function openBank() {
+    function openBank() {
       var bg = el('div', {class: 'modal-bg'});
-      var m = el('div', {class: 'modal wide b-bank-modal'}, [el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}), el('h2', {text: '🏦 بانک سؤال'}), el('button', {class: 'btn light sm', text: '🏛 بانک مرجع (فیلتر و افزودن گروهی)', onclick: function () { bg.remove(); if (window.RefBank) window.RefBank.open({append: true}); else toast('بانک مرجع بارگذاری نشده است.', 'err'); }})]);
+      var m = el('div', {class: 'modal b-bank-source', role: 'dialog', 'aria-label': 'انتخاب بانک سؤال'}, [
+        el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}),
+        el('h2', {text: 'انتخاب بانک سؤال'})
+      ]);
+      [['🏛 بانک مرجع', function () { if (window.RefBank) window.RefBank.open({append: true}); else toast('بانک مرجع بارگذاری نشده است.', 'err'); }],
+       ['🏫 بانک مدرسه', openSchoolBank], ['👤 بانک شخصی', openPersonalBank]].forEach(function (choice) {
+        m.appendChild(el('button', {class: 'btn light', style: 'display:block;width:100%;margin-top:12px', text: choice[0], onclick: function () { bg.remove(); choice[1](); }}));
+      });
+      bg.addEventListener('click', function (e) { if (e.target === bg) bg.remove(); });
+      bg.appendChild(m); document.body.appendChild(bg);
+    }
+    async function openSchoolBank() {
+      var bg = el('div', {class: 'modal-bg'}), body = el('div');
+      var m = el('div', {class: 'modal wide b-bank-modal', role: 'dialog', 'aria-label': 'بانک مدرسه'}, [
+        el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}), el('h2', {text: '🏫 بانک مدرسه'}),
+        el('p', {class: 'muted', text: 'سؤال‌های اشتراکی همکاران مدرسه؛ افزودن، نسخه‌ای مستقل در همین آزمون می‌سازد.'}), body]);
+      bg.appendChild(m); document.body.appendChild(bg);
+      bg.addEventListener('click', function (e) { if (e.target === bg) bg.remove(); });
+      async function loadSchool() {
+        body.innerHTML = ''; S.loading(body);
+        try {
+          var raw = await S.rpcObj('native_school_bank_v1', {});
+          if (raw && raw.error) throw new Error(String(raw.error));
+          if (!bg.isConnected) return;
+          var items = raw.items || [], picked = [], list = el('div', {class: 'bank-grid'});
+          var q = el('input', {type: 'search', placeholder: 'جست‌وجو در بانک مدرسه…', 'aria-label': 'جست‌وجو در بانک مدرسه'});
+          function add(arr) {
+            if (!arr.length) return;
+            arr.forEach(function (it) { var d = decodeQuestion(it.question || {}, it.question || {}); d.id = uuid(); state.questions.push(d); });
+            state.selected = state.questions.length - 1; mark(); drawList(); drawEditor();
+            toast(fa(arr.length) + ' سؤال به آزمون افزوده شد.', 'ok'); bg.remove();
+          }
+          var addSel = el('button', {class: 'btn', text: 'افزودن انتخاب‌شده‌ها', onclick: function () { add(picked.slice()); }});
+          function drawSchool() {
+            list.innerHTML = ''; var text = q.value.trim().toLowerCase();
+            var visible = items.filter(function (it) { return !text || [it.subject, it.teacher, (it.question || {}).text].join(' ').toLowerCase().indexOf(text) >= 0; });
+            if (!visible.length) list.appendChild(S.emptyBox('🏫', items.length ? 'موردی پیدا نشد.' : 'سؤال اشتراکی در مدرسهٔ شما وجود ندارد.'));
+            visible.forEach(function (it) {
+              var cb = el('input', {type: 'checkbox', 'aria-label': 'انتخاب سؤال مدرسه'}); cb.checked = picked.indexOf(it) >= 0;
+              cb.addEventListener('change', function () { if (cb.checked) { if (picked.indexOf(it) < 0) picked.push(it); } else picked = picked.filter(function (x) { return x !== it; }); sync(); });
+              list.appendChild(el('div', {class: 'bank-card compact'}, [el('label', {}, [cb, el('span', {text: String((it.question || {}).text || '').slice(0, 180)})]),
+                el('div', {class: 'muted', text: [it.subject, it.teacher].filter(Boolean).join(' · ')}),
+                el('button', {class: 'btn light sm', text: 'پیش‌نمایش', onclick: function () { if (window.SiteSchool && window.SiteSchool.bankQuestionModal) window.SiteSchool.bankQuestionModal(it); }}),
+                el('button', {class: 'btn sm', text: 'افزودن به آزمون', onclick: function () { add([it]); }})]));
+            }); sync();
+          }
+          function sync() { addSel.disabled = !picked.length; addSel.textContent = 'افزودن انتخاب‌شده‌ها (' + fa(picked.length) + ')'; }
+          q.addEventListener('input', drawSchool); body.innerHTML = ''; body.appendChild(q); body.appendChild(list); body.appendChild(addSel); drawSchool();
+        } catch (e) {
+          if (!bg.isConnected) return;
+          body.innerHTML = ''; S.showErr(body, e); body.appendChild(el('button', {class: 'btn light', text: 'تلاش دوباره', onclick: loadSchool}));
+        }
+      }
+      loadSchool();
+    }
+    async function openPersonalBank() {
+      var bg = el('div', {class: 'modal-bg'});
+      var m = el('div', {class: 'modal wide b-bank-modal'}, [el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}), el('h2', {text: '👤 بانک شخصی'}), el('button', {class: 'btn light sm', text: '🏛 بانک مرجع (فیلتر و افزودن گروهی)', onclick: function () { bg.remove(); if (window.RefBank) window.RefBank.open({append: true}); else toast('بانک مرجع بارگذاری نشده است.', 'err'); }})]);
       var body = el('div'); S.loading(body); m.appendChild(body); bg.appendChild(m); document.body.appendChild(bg);
       try {
         var raw = await S.rpcObj('native_bank_snapshot_v1', {});

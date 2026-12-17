@@ -173,6 +173,8 @@ fun ExamBuilderScreen(
     var preflightReport by remember { mutableStateOf<BuilderPreflightReport?>(null) }
     var radialMenuOpen by rememberSaveable { mutableStateOf(false) }
     var bankDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var personalBankOpen by rememberSaveable { mutableStateOf(false) }
+    var schoolBankOpen by rememberSaveable { mutableStateOf(false) }
     // V360.3 — بانک مرجع مستقیماً از «آزمون جدید» باز میشود.
     var referenceBankOpen by rememberSaveable { mutableStateOf(false) }
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -637,18 +639,38 @@ fun ExamBuilderScreen(
     }
 
     if (bankDialogOpen) {
+        BuilderBankSourceDialog(
+            onDismiss = { bankDialogOpen = false },
+            onReference = { bankDialogOpen = false; referenceBankOpen = true },
+            onSchool = { bankDialogOpen = false; schoolBankOpen = true },
+            onPersonal = { bankDialogOpen = false; personalBankOpen = true }
+        )
+    }
+    if (schoolBankOpen) {
+        BuilderSchoolBankDialog(
+            onDismiss = { schoolBankOpen = false },
+            onAdd = { questions ->
+                val questionIndex = state.questions.size
+                questions.forEach(viewModel::addReferenceQuestion)
+                expandedQuestionId = viewModel.state.value.questions.lastOrNull()?.id
+                schoolBankOpen = false
+                scope.launch { scrollQuestionToHeader(questionIndex) }
+            }
+        )
+    }
+    if (personalBankOpen) {
         BuilderQuestionBankDialog(
             state = state,
             viewModel = viewModel,
-            onDismiss = { bankDialogOpen = false },
+            onDismiss = { personalBankOpen = false },
             onAdd = { ids ->
                 val questionIndex = state.questions.size
                 ids.forEach { viewModel.addFromBank(it) }
                 expandedQuestionId = viewModel.state.value.questions.lastOrNull()?.id
-                bankDialogOpen = false
+                personalBankOpen = false
                 scope.launch { scrollQuestionToHeader(questionIndex) }
             },
-            onOpenReferenceBank = { bankDialogOpen = false; referenceBankOpen = true }
+            onOpenReferenceBank = { personalBankOpen = false; referenceBankOpen = true }
         )
     }
 
@@ -1161,7 +1183,7 @@ private fun BuilderQuestionBankDialog(
                         Text("انصراف", color = Color(0xFFD32F2F))
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text("بانک سؤال", style = MaterialTheme.typography.titleMedium)
+                        Text("بانک شخصی", style = MaterialTheme.typography.titleMedium)
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Button(

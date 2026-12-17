@@ -745,7 +745,7 @@
     var card = el('div', {class: 'modal wide refbank-modal math-rich', style: 'max-width:1180px;width:98vw;height:94vh;max-height:94vh;overflow:hidden;display:flex;flex-direction:column;position:relative'});
     bg.appendChild(card); document.body.appendChild(bg);
     mathCssOn();  /* V366 — CSS موتور فرمول برای نمادهای SVG */
-    bg.addEventListener('click', function (e) { if (e.target === bg) bg.remove(); });
+    bg.addEventListener('click', function (e) { if (e.target === bg) closeBank(); });
     var st = {
       grade: 0, track: '', subject: '', chapter: '', type: '', difficulty: '', query: '',
       page: 0, size: 25, image: '', rows: [], loaded: [], picked: {}, includeAnswer: true, detailFailed: {},
@@ -758,7 +758,8 @@
         ? !!st.includeAnswerById[row.id] : st.includeAnswer;
     }
     function setAnswer(row) { st.includeAnswerById[row.id] = !answerOn(row); draw(); }
-    function closeBank() { bg.remove(); }
+    function closeBank() { closed = true; loadGeneration++; bg.remove(); }
+    var closed = false, catalogLoadedGrade = null;
 
     function head() {
       var h = el('div', {class: 'refbank-header'});
@@ -786,7 +787,7 @@
         first.appendChild(el('button', {class: 'chip ref-answer-chip' + (st.includeAnswer ? ' on' : ''), type: 'button', title: 'افزودن پاسخ', 'aria-label': 'افزودن پاسخ', text: (st.includeAnswer ? '✓ ' : '+ ') + 'افزودن پاسخ', onclick: function () { st.includeAnswer = !st.includeAnswer; draw(); }}));
         first.appendChild(el('button', {class: 'btn ref-bulk-add sm', type: 'button', text: '＋ افزودن گروهی (' + fa(pickedRows().length) + ') به آزمون', onclick: function () { addRows(pickedRows()); }}));
         first.appendChild(el('button', {class: 'ref-icon-btn', type: 'button', title: 'جست‌وجو', 'aria-label': 'جست‌وجو', text: '⌕', onclick: function () { st.searchOpen = !st.searchOpen; draw(); if (st.searchOpen) { var x = card.querySelector('.refbank-search-input'); if (x) x.focus(); } }}));
-        first.appendChild(el('button', {class: 'ref-icon-btn', type: 'button', title: 'فیلتر', 'aria-label': 'فیلتر', text: '☷', onclick: function () { st.filterOpen = true; draw(); }}));
+        first.appendChild(el('button', {class: 'ref-icon-btn', type: 'button', title: 'فیلتر', 'aria-label': 'فیلتر', text: '☷', onclick: function () { loadGeneration++; st.loading = false; st.detailPending = {}; st.filterOpen = true; draw(); }}));
       }
       first.appendChild(el('button', {class: 'x refbank-close', type: 'button', title: 'بستن بانک سؤال مرجع', 'aria-label': 'بستن بانک سؤال مرجع', text: '✕', onclick: closeBank}));
       h.appendChild(first);
@@ -814,17 +815,19 @@
     }
     /* V380 — درس و رشته فقط از فهرست واقعی همان پایه؛ هیچ نامی حدس زده نمی‌شود. */
     function subjectOptions() {
+      var optionRows = st.rows.length ? st.rows : ((typeof root !== 'undefined' && root.BankFilterFacets) ? root.BankFilterFacets.rows : []);
       if (!st.grade) return [];
       var g = Number(st.grade);
-      return uniq(st.rows.filter(function (r) {
+      return uniq(optionRows.filter(function (r) {
         if (!referenceSelectable(r, st.grade)) return false;
         return Number(r.grade) === g && rowMatchesTrack(r, st.track);
       }), 'subject');
     }
     function trackOptions() {
+      var optionRows = st.rows.length ? st.rows : ((typeof root !== 'undefined' && root.BankFilterFacets) ? root.BankFilterFacets.rows : []);
       var g = Number(st.grade), seen = {};
       var out = [];
-      st.rows.forEach(function (r) {
+      optionRows.forEach(function (r) {
         if (Number(r.grade) !== g || !referenceSelectable(r, st.grade)) return;
         rowTracks(r).forEach(function (t) {
           if (t && !seen[t]) { seen[t] = true; out.push(t); }
@@ -833,15 +836,17 @@
       return out.sort(function (a, b) { return a.localeCompare(b, 'fa'); });
     }
     function chapterOptions() {
+      var optionRows = st.rows.length ? st.rows : ((typeof root !== 'undefined' && root.BankFilterFacets) ? root.BankFilterFacets.rows : []);
       if (!st.subject) return [];
-      return uniq(st.rows.filter(function (r) {
+      return uniq(optionRows.filter(function (r) {
         if (!referenceSelectable(r, st.grade)) return false;
-        return rowMatchesTrack(r, st.track) && String(r.subject || '').trim() === st.subject;
+        return (!st.grade || Number(r.grade) === Number(st.grade)) && rowMatchesTrack(r, st.track) && String(r.subject || '').trim() === st.subject;
       }), 'chapter');
     }
     function typeOptions() {
+      var optionRows = st.rows.length ? st.rows : ((typeof root !== 'undefined' && root.BankFilterFacets) ? root.BankFilterFacets.rows : []);
       var out = TYPES.slice();
-      uniq(st.rows.filter(function (r) { return referenceSelectable(r, st.grade); }), 'type_fa').forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
+      uniq(optionRows.filter(function (r) { return referenceSelectable(r, st.grade); }), 'type_fa').forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
       return out.sort(function (a, b) { return a.localeCompare(b, 'fa'); });
     }
 
@@ -853,7 +858,7 @@
       ph.appendChild(el('strong', {class: 'grow', text: 'فیلتر بانک سؤال مرجع'}));
       var ans = el('button', {class: 'chip ref-answer-chip' + (st.includeAnswer ? ' on' : ''), type: 'button', text: (st.includeAnswer ? '✓ ' : '+ ') + 'افزودن پاسخ', title: 'افزودن پاسخ', onclick: function () { st.includeAnswer = !st.includeAnswer; draw(); }});
       ph.appendChild(ans);
-      ph.appendChild(el('button', {class: 'btn ref-confirm sm', type: 'button', text: 'تأیید', onclick: function () { st.filterOpen = false; st.page = 0; draw(); loadDetails(); }}));
+      ph.appendChild(el('button', {class: 'btn ref-confirm sm', type: 'button', text: 'تأیید', onclick: function () { st.filterOpen = false; st.page = 0; load(); }}));
       ph.appendChild(el('button', {class: 'x refbank-close', type: 'button', title: 'بستن بانک سؤال مرجع', 'aria-label': 'بستن بانک سؤال مرجع', text: '✕', onclick: closeBank}));
       popup.appendChild(ph);
       var body = el('div', {class: 'ref-filter-body'});
@@ -863,7 +868,7 @@
       var gs = [0]; for (var g = 1; g <= 12; g++) gs.push(g);
       body.appendChild(selectBox('پایه', gs, st.grade, gradeLabel, function (v) {
         st.grade = Number(v) || 0; st.track = ''; st.subject = ''; st.chapter = '';
-        st.page = 0; st.picked = {}; st.includeAnswerById = {}; st.error = null; st.rows = []; load();
+        st.page = 0; st.picked = {}; st.includeAnswerById = {}; st.error = null; st.rows = []; st.details = {}; st.detailPending = {}; st.loading = false; st.missing = false; catalogLoadedGrade = null; draw();
       }));
       if (Number(st.grade) >= 10) body.appendChild(selectBox('رشته', [''].concat(trackOptions()), st.track, function (t) { return t || 'همهٔ رشته‌ها'; }, function (v) {
         st.track = v; st.subject = ''; st.chapter = ''; st.page = 0; st.picked = {};
@@ -945,6 +950,8 @@
     function rowGrade(r) { return Math.max(1, Math.min(12, Number(r.grade) || Number(st.grade) || 1)); }
 
     function loadDetails() {
+      if (closed || st.filterOpen || st.loading) return;
+      var generation = loadGeneration;
       /* V390 — خواستهٔ کاربر: در هر حالتی (پایهٔ تنها یا همه) فقط شناسه‌های همین
          صفحه خوانده می‌شود؛ بعد از صفحهٔ اول فقط یک صفحه جلوتر پیش‌بارگذاری می‌شود —
          نه کل پایه یک‌جا (کندی سایت) و نه حلقهٔ همهٔ صفحات. */
@@ -960,14 +967,16 @@
         if (st.detailPending[g]) return;
         st.detailPending[g] = true; draw();
         questionsFor(g, byGrade[gk]).then(function (all) {
+          if (closed || generation !== loadGeneration || st.filterOpen) return;
           st.rows.forEach(function (r) { if (rowGrade(r) === g && all[String(r.id)]) st.details[r.id] = all[String(r.id)]; });
         }).catch(function (e) {
+          if (closed || generation !== loadGeneration || st.filterOpen) return;
           /* V377 — خطای یک‌باره نباید چیزی را برای همیشه «خوانده‌شده» علامت بزند؛
              شناسه‌های نرسیده در st.details نیستند و تلاش بعدی خودکار تکرار می‌کند. */
           st.detailFailed = st.detailFailed || {};
           st.detailFailed[g] = true;
           st.error = 'بارگیری متن سؤال‌های پایه ' + fa(g) + ' ناموفق بود؛ «تلاش دوباره» را بزنید.';
-        }).then(function () { st.detailPending[g] = false; draw(); });
+        }).then(function () { if (!closed && generation === loadGeneration && !st.filterOpen) { st.detailPending[g] = false; draw(); } });
       });
       prefetchNext();
     }
@@ -980,6 +989,8 @@
     /* V390 — فقط صفحهٔ بعد در زمان بی‌کاری خوانده می‌شود تا «بعدی» فوری جواب دهد؛
        در هر حالتی (با پایهٔ انتخاب‌شده هم) و فقط برای شناسه‌هایی که هنوز نرسیده‌اند. */
     function prefetchNext() {
+      if (closed || st.filterOpen || st.loading) return;
+      var generation = loadGeneration;
       var f = filtered(), start = (st.page + 1) * st.size;
       if (start >= f.length) return;
       var byGrade = {};
@@ -989,6 +1000,7 @@
         (byGrade[g] = byGrade[g] || []).push(r.id);
       });
       idleRun(function () {
+        if (closed || st.filterOpen || generation !== loadGeneration) return;
         Object.keys(byGrade).forEach(function (g) { questionsFor(Number(g), byGrade[g]); });
       });
     }
@@ -1079,6 +1091,8 @@
 
     function results() {
       var content = el('div', {class: 'refbank-scroll'});
+      if (st.loading) { content.appendChild(el('div', {class: 'ref-loading', role: 'status', text: 'در حال بارگیری سؤال‌ها…'})); return content; }
+      if (st.error) content.appendChild(el('div', {class: 'alert warn'}, [el('span', {text: st.error}), el('button', {class: 'btn light sm', text: 'تلاش دوباره', onclick: function () { if (catalogLoadedGrade === st.grade) loadDetails(); else load(); }})]));
       var f = filtered(), pages = Math.max(1, Math.ceil(f.length / st.size));
       if (st.page >= pages) st.page = pages - 1;
       var slice = f.slice(st.page * st.size, (st.page + 1) * st.size);
@@ -1143,16 +1157,22 @@
     }
     var loadGeneration = 0;
     function load() {
+      // V424: opening or editing filters is strictly local, even on a cold/offline device.
+      if (closed) return;
+      if (st.filterOpen) { draw(); return; }
+      if (catalogLoadedGrade === st.grade) { draw(); loadDetails(); return; }
+      st.rows = []; st.details = {}; st.detailPending = {}; st.detailFailed = {};
       var generation = ++loadGeneration;
       st.loading = true; st.error = null; draw();
       var task = st.grade === 0 ? catalogAll() : catalog(st.grade, st.track).then(function (rows) {
         return {rows: Array.isArray(rows) ? rows : [], loaded: (rows && rows.length) ? [st.grade] : []};
       }).catch(function (e) { return {rows: [], loaded: [], error: String(e.message || e)}; });
       task.then(function (res) {
-        if (generation !== loadGeneration) return;
+        if (closed || generation !== loadGeneration || st.filterOpen) return;
+        catalogLoadedGrade = res.error ? null : st.grade;
         st.rows = res.rows || []; st.loaded = res.loaded || [];
         st.picked = {}; st.loading = false; st.missing = !st.rows.length; st.error = res.error || null;
-        st.note = null; draw();
+        st.note = null; draw(); if (!res.error) loadDetails();
       });
     }
 

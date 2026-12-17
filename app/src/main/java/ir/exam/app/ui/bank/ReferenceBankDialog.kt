@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,8 +96,9 @@ fun ReferenceBankHost(
 ) {
     val context = LocalContext.current
     val viewModel = remember(context.applicationContext) {
-        QuestionBankViewModel(context.applicationContext)
+        QuestionBankViewModel(context.applicationContext, loadPersonalOnInit = false)
     }
+    DisposableEffect(viewModel) { onDispose { viewModel.closeReferenceSession() } }
     val state by viewModel.state.collectAsState()
     ReferenceBankDialog(
         state = state,
@@ -213,7 +215,7 @@ internal fun ReferenceBankDialog(
 
                 state.referenceError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 state.referenceDetailsError?.let { Text("برخی جزئیات بارگیری نشدند؛ اتصال را بررسی کنید.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                if (state.referenceLoading) {
+                if (state.referenceLoading && state.referenceResultsOpen) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else if (state.referenceResultsOpen) {
                     ReferenceBankResults(state = state, viewModel = viewModel, onAdd = onAdd, onDismiss = onDismiss)
