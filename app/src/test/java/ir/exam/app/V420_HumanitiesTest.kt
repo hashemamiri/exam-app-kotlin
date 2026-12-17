@@ -12,6 +12,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class V420_HumanitiesTest {
+    private fun payloadFile(path: String): File {
+        val file = File(path)
+        if (file.isAbsolute) return file
+        val root = generateSequence(File(".").absoluteFile) { it.parentFile }
+            .firstOrNull { File(it, "settings.gradle.kts").isFile }
+            ?: error("Repository root not found for relative payload path: $path")
+        return File(root, path)
+    }
+
     private val tracks = listOf("انسانی", "علوم و معارف اسلامی")
     private val banks = mapOf("فلسفه" to "philosophy-g11-b7cbcd2a85985905", "ریاضی و آمار (۲)" to "mathstats2-g11-6c1d3ca50e8a62a9", "علوم و فنون ادبی (۲)" to "literary2-g11-69bd38839b544e45")
     @Test fun exactTwoTrackBanksWithoutLegacyWidening() {
@@ -36,7 +45,7 @@ class V420_HumanitiesTest {
     }
     @Test fun realPayloadMapperPreservesKeysOptionsImageRolesAndManualBehavior() {
         val external=System.getProperty("v420.payload")
-        val raw=if(external!=null) File(external).readText() else javaClass.getResource("/v420_humanities_payloads.json")!!.readText()
+        val raw=if(external!=null) payloadFile(external).readText() else javaClass.getResource("/v420_humanities_payloads.json")!!.readText()
         val rows=Json { ignoreUnknownKeys=true }.decodeFromString<Map<String,ReferenceBankQuestion>>(raw)
         var mc=0;var manual=0;var notes=0;var warnings=0
         for (p in rows.values) {
