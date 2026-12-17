@@ -75,10 +75,16 @@ class V335_20_SupabaseRelayFailoverTest {
     }
 
     @Test
-    fun diagnosticsRemainInternalWithoutSettingsEntry() {
+    fun diagnosticsRemainInternalWithExplicitClosedSettingsEntry() {
         val settings = src("app/src/main/java/ir/exam/app/ui/profile/ProfileSettingsScreen.kt")
         assertTrue("SettingsAccordionCard(title = \"تست اتصال به سرور\"" !in settings)
-        assertTrue("NetworkDiagnosticsCard()" !in settings)
+        // V423/V424: the old accordion stays retired, but the explicit user toggle is supported.
+        assertTrue("var showNetDiag by remember { mutableStateOf(false) }" in settings)
+        assertTrue("onClick = { showNetDiag = !showNetDiag }" in settings)
+        assertTrue("if (showNetDiag) NetworkDiagnosticsCard()" in settings)
+        assertTrue(Regex("""\bNetworkDiagnosticsCard\s*\(\s*\)""").findAll(settings).count() == 1)
+        val signIn = src("app/src/main/java/ir/exam/app/ui/auth/SignInScreen.kt")
+        assertFalse(Regex("""\bNetworkDiagnosticsCard\s*\(""").containsMatchIn(signIn))
         val card = src("app/src/main/java/ir/exam/app/ui/profile/NetworkDiagnostics.kt")
         assertTrue("internal fun NetworkDiagnosticsCard()" in card)
         assertTrue("SupabaseRouter.probeAll()" in card)

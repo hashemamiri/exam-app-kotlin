@@ -19,7 +19,21 @@ class V379_ReferenceBankFilterTest {
     }
 
     @Test
-    fun `empty first grade does not invent lessons`() {
-        assertTrue(QuestionBankUiState(referenceGrade = 1).referenceSubjectOptions.isEmpty())
+    fun `cold first grade uses audited filter labels without inventing question rows`() {
+        val state = QuestionBankUiState(referenceGrade = 1)
+        assertEquals(setOf("ریاضی", "فارسی", "علوم تجربی"), state.referenceSubjectOptions.toSet())
+        assertTrue(state.referenceRows.isEmpty())
+        assertTrue(state.referenceFiltered.isEmpty())
+        assertTrue(state.referencePicked.isEmpty())
+        assertEquals(0, state.referencePickedCount)
+    }
+
+    @Test
+    fun `unpublished grade has neither invented lessons nor question rows`() {
+        val state = QuestionBankUiState(referenceGrade = 12)
+        assertTrue(state.referenceSubjectOptions.isEmpty())
+        assertTrue(state.referenceTrackOptions.isEmpty())
+        assertTrue(state.referenceRows.isEmpty())
+        assertTrue(state.referenceFiltered.isEmpty())
     }
 }

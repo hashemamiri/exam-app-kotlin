@@ -12,12 +12,17 @@ class V335_34_MobilePolishTest {
         return File(root ?: error("Repository root not found"), path).readText()
     }
 
-    @Test fun diagnosticsHaveNoVisibleEntry() {
+    @Test fun diagnosticsHaveNoSignInEntryAndProfileIsExplicitlyClosed() {
         val signIn = source("app/src/main/java/ir/exam/app/ui/auth/SignInScreen.kt")
         val settings = source("app/src/main/java/ir/exam/app/ui/profile/ProfileSettingsScreen.kt")
         assertTrue("showNetDiag" !in signIn)
         assertTrue("NetworkDiagnosticsCard()" !in signIn)
-        assertTrue("NetworkDiagnosticsCard()" !in settings)
+        // V423 support is a user action, not an automatically visible diagnostics card.
+        assertTrue("var showNetDiag by remember { mutableStateOf(false) }" in settings)
+        assertTrue("onClick = { showNetDiag = !showNetDiag }" in settings)
+        assertTrue(Regex("""\bif\s*\(\s*showNetDiag\s*\)\s*NetworkDiagnosticsCard\s*\(\s*\)""").containsMatchIn(settings))
+        assertTrue(Regex("""\bNetworkDiagnosticsCard\s*\(\s*\)""").findAll(settings).count() == 1)
+        assertTrue(Regex("""\bshowNetDiag\s*=(?!=)""").findAll(settings).count() == 1)
         assertTrue("networkOpen" !in settings)
         val router = source("app/src/main/java/ir/exam/app/core/network/SupabaseRouter.kt")
         assertTrue("suspend fun recover(" in router)

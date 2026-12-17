@@ -35,9 +35,35 @@ class V380_ReferenceBankMetadataTest {
     }
 
     @Test
-    fun `empty grade shows no invented subjects or tracks`() {
+    fun `cold grade uses audited metadata but never populates question results`() {
         val state = QuestionBankUiState(referenceGrade = 11)
-        assertTrue(state.referenceTrackOptions.isEmpty())
-        assertTrue(state.referenceSubjectOptions.isEmpty())
+        assertEquals(setOf("انسانی", "ریاضی فیزیک", "علوم تجربی", "علوم و معارف اسلامی"), state.referenceTrackOptions.toSet())
+        assertEquals(setOf(
+            "آمار و احتمال", "اقتصاد", "انسان و محیط زیست", "تاریخ (۲)", "جامعه‌شناسی (۲)",
+            "جغرافیا (۲)", "حسابان (۱)", "دین و زندگی (۲)", "ریاضی (۲)", "ریاضی و آمار (۲)",
+            "زبان انگلیسی", "زمین‌شناسی", "زیست‌شناسی (۲)", "شیمی (۲)", "عربی، زبان قرآن (۲)",
+            "علوم و فنون ادبی (۲)", "فارسی (۲)", "فلسفه", "فیزیک (۲)", "نگارش (۲)", "هندسه (۲)"
+        ), state.referenceSubjectOptions.toSet())
+        assertTrue(state.referenceRows.isEmpty())
+        assertTrue(state.referenceFiltered.isEmpty())
+        assertEquals(0, state.referencePickedCount)
+        val humanities = state.copy(referenceTrack = "انسانی")
+        val maaref = state.copy(referenceTrack = "معارف")
+        assertTrue("تاریخ (۲)" in humanities.referenceSubjectOptions)
+        assertTrue("تاریخ (۲)" !in maaref.referenceSubjectOptions)
+        assertTrue("عربی، زبان قرآن (۲)" in humanities.referenceSubjectOptions)
+        assertTrue("عربی، زبان قرآن (۲)" !in maaref.referenceSubjectOptions)
+        assertTrue(humanities.copy(referenceSubject = "تاریخ (۲)").referenceChapterOptions.isNotEmpty())
+        assertTrue(humanities.referenceFiltered.isEmpty())
+    }
+
+    @Test
+    fun `no selected grade or unpublished grade does not invent metadata`() {
+        assertTrue(QuestionBankUiState().referenceSubjectOptions.isEmpty())
+        assertTrue(QuestionBankUiState().referenceTrackOptions.isEmpty())
+        val unpublished = QuestionBankUiState(referenceGrade = 12)
+        assertTrue(unpublished.referenceSubjectOptions.isEmpty())
+        assertTrue(unpublished.referenceTrackOptions.isEmpty())
+        assertTrue(unpublished.referenceFiltered.isEmpty())
     }
 }
