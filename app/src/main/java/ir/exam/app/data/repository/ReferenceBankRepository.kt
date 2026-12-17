@@ -6,6 +6,7 @@ import ir.exam.app.domain.bank.ReferenceBankQuestion
 import ir.exam.app.domain.bank.ReferenceBankRow
 import ir.exam.app.domain.bank.withFormulaTokens
 import java.io.File
+import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
@@ -16,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -40,9 +42,11 @@ class ReferenceBankRepository(
 
     /** V370 — کشِ دیسکی فقط وقتی مسیر داده شد فعال است (در آزمون‌ها null است). */
     private val client: OkHttpClient = if (cacheDir == null) {
-        RelayHttp.client
+        // V422 — شارد بانک مرجع چند مگابایتی است و در دادهٔ همراه اول کند خوانده می‌شود؛
+        // سقف انتظار خواندن ۳۰ ثانیه برای همین درخواست‌ها کم بود و «خطا در سرور» می‌داد.
+        RelayHttp.withLongRead(45_000L)
     } else {
-        RelayHttp.client.newBuilder()
+        RelayHttp.withLongRead(45_000L).newBuilder()
             .cache(Cache(File(cacheDir, CACHE_DIR).apply { mkdirs() }, CACHE_BYTES))
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())
@@ -63,11 +67,30 @@ class ReferenceBankRepository(
         // V360.9 — کلید نسخه، تا پاسخ کش‌شدۀ لبه/مرورگر برنگردد.
         val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
         val request = Request.Builder().url(url).get().build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
-            response.body?.string().orEmpty()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
+                response.body?.string().orEmpty()
+            }
+        } catch (network: IOException) {
+            // V422 — پاییزگاه «کش روی دستگاه»: اگر شبکهٔ اپراتور لحظه‌ای قطع یا کند شد، همان
+            // شاردِ ذخیره‌شده سرو می‌شود. نشانی شارد نسخه‌دار است (?v=…&h=…)، پس دادهٔ کهنه در
+            // جای اشتباه نمی‌نشیند؛ نسخهٔ تازه به‌محض سالم شدن شبکه جای آن را می‌گیرد.
+            serveFromCache(url) ?: throw network
         }
     }
+
+    /** V422 — خواندن اجباری از کش دیسکی؛ `null` اگر نسخهٔ ذخیره‌شده‌ای نباشد. */
+    private fun serveFromCache(url: String): String? = runCatching {
+        val forced = Request.Builder()
+            .url(url)
+            .cacheControl(CacheControl.FORCE_CACHE)
+            .get()
+            .build()
+        client.newCall(forced).execute().use { response ->
+            if (response.isSuccessful) response.body?.string()?.takeIf { it.isNotBlank() } else null
+        }
+    }.getOrNull()
 
     /** V370 — نسخهٔ «شاید نباشد»ی خواندن: idx و صفحه‌ها همیشه موجود نیستند. */
     private suspend fun fetchOrNull(path: String): String? = withContext(Dispatchers.IO) {

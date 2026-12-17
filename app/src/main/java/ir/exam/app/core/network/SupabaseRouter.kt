@@ -209,6 +209,22 @@ object SupabaseRouter {
                 val best = list.firstOrNull { it.ok } ?: return@launch
                 if (manualBase() == null) remember(best.base)
             }
+            // V422 — «کندی» جدا از «خطا» است: اگر مسیر فعال سالم ولی دو برابر کندتر از مسیر
+            // سالم دیگر باشد، مسیر سریع‌تر فعال می‌شود. فقط وقتی کاربر مسیر دستی انتخاب نکرده و
+            // نشستی روی دستگاه نیست (وسط کار کلاینت عوض نمی‌شود؛ همان قاعدهٔ V335.80).
+            if (manualBase() == null &&
+                !ir.exam.app.core.security.SessionKeeper.sessionPresent &&
+                lastProbe.isNotEmpty()
+            ) {
+                val active = currentBase()
+                val activeMs = lastProbe.firstOrNull { it.ok && it.base.equals(active, true) }?.ms
+                val fastest = lastProbe.filter { it.ok }.minByOrNull { it.ms }
+                if (activeMs != null && fastest != null &&
+                    !fastest.base.equals(active, true) && fastest.ms * 2 < activeMs
+                ) {
+                    remember(fastest.base)
+                }
+            }
         }
     }
 
@@ -239,6 +255,25 @@ object SupabaseRouter {
         val next = all[(index + 1).mod(all.size)]
         remember(next)
         return next
+    }
+
+    /** آیا این نشانی به یکی از مسیرهای خودمان (پل‌ها یا اتصال مستقیم) تعلق دارد؟ */
+    fun belongsToOurBases(url: String): Boolean {
+        val own = candidates() + directBase
+        return own.any { url.startsWith("$it/", ignoreCase = true) }
+    }
+
+    /**
+     * V422 — «مهاجرت نشانی به مسیر بعدی»؛ برای میان‌گیر چرخش مسیر.
+     *
+     * مسیر بعدی را فعال می‌کند و همان نشانی را روی مسیر تازه برمی‌گرداند. اگر نشانی متعلق به
+     * مسیرهای ما نباشد (مثلاً شارد بانک مرجع روی ذخیرهٔ شیء)، دست‌نخورده برمی‌گردد تا میان‌گیر
+     * آن را رها کند و خطای اصلی بالا برود.
+     */
+    fun migrateUrl(url: String): String {
+        if (!belongsToOurBases(url)) return url
+        rotateNext()
+        return rewrite(url)
     }
 
     /** ذخیرهٔ مسیر سالم؛ اگر مسیر عوض شود، کلاینت Supabase بازسازی می‌شود. */
@@ -292,7 +327,17 @@ object SupabaseRouter {
                 .build()
             RelayHttp.withTimeout(timeoutMs.toLong()).newCall(request).execute().use { response ->
                 val ms = System.currentTimeMillis() - started
-                Probe(base, response.isSuccessful, ms, if (response.isSuccessful) "سالم" else "پاسخ سرور: ${response.code}")
+                // V422 — «سالم» یعنی سرور پاسخ داد، نه فقط ۲xx: پل‌های ما برای درخواست بدون
+                // نشست، ۴۰۱/۴۰۳ می‌دهند و پیش‌تر «خراب» شمرده می‌شدند. ۴۰۴ یعنی مسیر در آن پل
+                // مرده است و ۵xx یعنی سرور خراب؛ هر دو ناموفق می‌مانند.
+                val reachable = response.isSuccessful || response.code == 401 ||
+                    response.code == 403 || response.code == 429
+                Probe(
+                    base,
+                    reachable,
+                    ms,
+                    if (reachable) "سالم" else "پاسخ سرور: ${response.code}"
+                )
             }
         } catch (e: Throwable) {
             // V335.24 — خطای گذرای «نام دامنه پیدا نشد» یک‌بار دیگر (پس از ۲۵۰ میلی‌ثانیه) آزمایش می‌شود.
