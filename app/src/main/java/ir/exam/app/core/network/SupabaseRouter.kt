@@ -431,6 +431,8 @@ object SupabaseRouter {
         // V423 — شاهد واقعی: آخرین خطاها و کندی‌های ثبت‌شده روی همین دستگاه.
         lines += "— آخرین خطا/کندی شبکه —"
         lines += NetworkFailureLog.report()
+        lines += "— گزارش محلی بانک سؤال —"
+        lines += BankDiagnostics.report()
         lastProbe.forEach { p ->
             val kind = if (p.base.equals(directBase, true)) "مستقیم" else "جایگزین"
             lines += "$kind | ${p.ok.let { if (it) "سالم" else "ناموفق" }} | ${p.ms}ms | ${p.detail} | ${p.base}"

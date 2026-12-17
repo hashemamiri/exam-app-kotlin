@@ -1,6 +1,8 @@
 package ir.exam.app.data.repository
 
 import ir.exam.app.core.network.RelayHttp
+import ir.exam.app.core.network.BankDiagnostics
+import ir.exam.app.core.network.BankDiagnostics.Stage
 import ir.exam.app.domain.bank.ReferenceBankContract
 import ir.exam.app.domain.bank.ReferenceBankQuestion
 import ir.exam.app.domain.bank.ReferenceBankRow
@@ -68,15 +70,18 @@ class ReferenceBankRepository(
         val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
         val request = Request.Builder().url(url).get().build()
         try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
-                response.body?.string().orEmpty()
+            BankDiagnostics.trace(Stage.HTTP_EXECUTE, path) { span ->
+                client.newCall(request).execute().use { response ->
+                    span.status(response.code)
+                    if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
+                    BankDiagnostics.trace(Stage.HTTP_BODY, path) { response.body?.string().orEmpty() }
+                }
             }
         } catch (network: IOException) {
             // V422 — پاییزگاه «کش روی دستگاه»: اگر شبکهٔ اپراتور لحظه‌ای قطع یا کند شد، همان
             // شاردِ ذخیره‌شده سرو می‌شود. نشانی شارد نسخه‌دار است (?v=…&h=…)، پس دادهٔ کهنه در
             // جای اشتباه نمی‌نشیند؛ نسخهٔ تازه به‌محض سالم شدن شبکه جای آن را می‌گیرد.
-            serveFromCache(url) ?: throw network
+            BankDiagnostics.trace(Stage.HTTP_CACHE, path) { serveFromCache(url) ?: throw network }
         }
     }
 
@@ -97,8 +102,11 @@ class ReferenceBankRepository(
         val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
         val request = Request.Builder().url(url).get().build()
         runCatching {
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body?.string().orEmpty() else null
+            BankDiagnostics.trace(Stage.HTTP_EXECUTE, path) { span ->
+                client.newCall(request).execute().use { response ->
+                    span.status(response.code)
+                    if (response.isSuccessful) BankDiagnostics.trace(Stage.HTTP_BODY, path) { response.body?.string().orEmpty() } else null
+                }
             }
         }.getOrNull()
     }
@@ -107,7 +115,9 @@ class ReferenceBankRepository(
     suspend fun catalog(grade: Int, track: String = ""): List<ReferenceBankRow> = withContext(Dispatchers.IO) {
         if (grade >= 10) shardedCatalog(grade, track)?.let { return@withContext it }
         val raw = fetch(ReferenceBankContract.catalogPath(grade))
-        json.decodeFromString<List<ReferenceBankRow>>(raw).map { it.withFormulaTokens() }
+        val path = ReferenceBankContract.catalogPath(grade)
+        val rows = BankDiagnostics.trace(Stage.CATALOG_DECODE, path) { json.decodeFromString<List<ReferenceBankRow>>(raw) }
+        BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, path) { rows.map { it.withFormulaTokens() } }
     }
 
     @Serializable
@@ -116,18 +126,25 @@ class ReferenceBankRepository(
         val rows: List<ReferenceBankRow> = emptyList()
     )
 
-    private fun decodeShard(raw: String): CatalogShard {
-        runCatching { json.decodeFromString<CatalogShard>(raw) }.getOrNull()?.let { return it }
-        return CatalogShard(rows = json.decodeFromString<List<ReferenceBankRow>>(raw))
-    }
+    private fun decodeShard(raw: String, path: String): CatalogShard =
+        BankDiagnostics.trace(Stage.CATALOG_DECODE, path) {
+            // Keep both existing supported shapes; an expected object-to-array fallback is not a failure.
+            runCatching { json.decodeFromString<CatalogShard>(raw) }.getOrNull()
+                ?: CatalogShard(rows = json.decodeFromString<List<ReferenceBankRow>>(raw))
+        }
 
     /** نبود تکه (۴۰۴) طبیعی است؛ خطاهای دیگر نباید به دادهٔ ناقص تبدیل شوند. */
     private suspend fun catalogPartOrNull(path: String): String? = withContext(Dispatchers.IO) {
         val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
-        client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-            if (response.code == 404) return@withContext null
-            if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
-            response.body?.string() ?: error("پاسخ فهرست بانک خالی است")
+        BankDiagnostics.trace(Stage.HTTP_EXECUTE, path) { span ->
+            client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+                span.status(response.code)
+                if (response.code == 404) null
+                else {
+                    if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
+                    BankDiagnostics.trace(Stage.HTTP_BODY, path) { response.body?.string() ?: error("پاسخ فهرست بانک خالی است") }
+                }
+            }
         }
     }
 
@@ -136,14 +153,17 @@ class ReferenceBankRepository(
         val shards = mutableListOf<CatalogShard>()
         for (batch in (1..CATALOG_MAX_PARTS).toList().chunked(4)) {
             shards += batch.map { part -> async {
-                catalogPartOrNull(ReferenceBankContract.catalogShardPath(grade, part))?.let { decodeShard(it) }
+                val path = ReferenceBankContract.catalogShardPath(grade, part)
+                catalogPartOrNull(path)?.let { decodeShard(it, path) }
             } }.awaitAll().filterNotNull()
         }
         if (shards.isEmpty()) return@coroutineScope null
-        shards.flatMap { shard -> shard.rows.map { row ->
-            val withTrack = if (row.track.isBlank() && shard.track.isNotBlank()) row.copy(track = shard.track) else row
-            withTrack.withFormulaTokens()
-        } }
+        BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, ReferenceBankContract.catalogPath(grade)) {
+            shards.flatMap { shard -> shard.rows.map { row ->
+                val withTrack = if (row.track.isBlank() && shard.track.isNotBlank()) row.copy(track = shard.track) else row
+                withTrack.withFormulaTokens()
+            } }
+        }
     }
 
     /** V370 — فهرست شناسه → صفحه، یک‌بار در هر نشست؛ نبودنش یعنی شارد صفحه‌ای نیست. */
@@ -152,7 +172,9 @@ class ReferenceBankRepository(
         if (grade in idxTried) return null
         idxTried.add(grade)
         val raw = fetchOrNull(ReferenceBankContract.questionIndexPath(grade)) ?: return null
-        val index = runCatching { json.decodeFromString<ShardIndex>(raw) }.getOrNull() ?: return null
+        val index = runCatching {
+            BankDiagnostics.trace(Stage.QUESTION_INDEX, ReferenceBankContract.questionIndexPath(grade)) { json.decodeFromString<ShardIndex>(raw) }
+        }.getOrNull() ?: return null
         if (index.v != ReferenceBankContract.PAGED_VERSION || index.ids.isEmpty()) return null
         idxCache[grade] = index
         return index
@@ -171,9 +193,13 @@ class ReferenceBankRepository(
         for ((page, wanted) in byPage) {
             val raw = fetchOrNull(ReferenceBankContract.questionPagePath(grade, page)) ?: return null
             val part = runCatching {
-                json.decodeFromString<Map<String, ReferenceBankQuestion>>(raw)
+                BankDiagnostics.trace(Stage.QUESTION_DECODE, ReferenceBankContract.questionPagePath(grade, page)) {
+                    json.decodeFromString<Map<String, ReferenceBankQuestion>>(raw)
+                }
             }.getOrNull() ?: return null
-            wanted.forEach { id -> part[id]?.let { out[id] = it.withFormulaTokens() } }
+            BankDiagnostics.trace(Stage.QUESTION_NORMALIZE, ReferenceBankContract.questionPagePath(grade, page)) {
+                wanted.forEach { id -> part[id]?.let { out[id] = it.withFormulaTokens() } }
+            }
         }
         return out
     }
@@ -191,8 +217,9 @@ class ReferenceBankRepository(
                 }
             }
             val raw = fetch(ReferenceBankContract.questionsPath(grade))
-            json.decodeFromString<Map<String, ReferenceBankQuestion>>(raw)
-                .mapValues { (_, question) -> question.withFormulaTokens() }
+            val path = ReferenceBankContract.questionsPath(grade)
+            val questions = BankDiagnostics.trace(Stage.QUESTION_DECODE, path) { json.decodeFromString<Map<String, ReferenceBankQuestion>>(raw) }
+            BankDiagnostics.trace(Stage.QUESTION_NORMALIZE, path) { questions.mapValues { (_, question) -> question.withFormulaTokens() } }
         }
 
     fun imageUrl(file: String): String = ReferenceBankContract.imageUrl(base, file)
