@@ -64,7 +64,7 @@ object BankDiagnostics {
         }
     }
 
-    fun <T> trace(stage: Stage, path: String, block: (Span) -> T): T {
+    fun <T> trace(stage: Stage, path: String, streamedBody: Boolean = false, block: (Span) -> T): T {
         val id = ids.incrementAndGet()
         val clean = safePath(path)
         val start = System.nanoTime()
@@ -79,7 +79,9 @@ object BankDiagnostics {
                 if (error is CancellationException) append("#$id CANCEL $stage $clean")
                 else {
                     val causes = generateSequence(error) { it.cause }.take(4).joinToString(">") { kind(it) }
-                    append("#$id FAIL $stage $clean ms=${(System.nanoTime() - start) / 1_000_000L} cause=$causes ${memory()}", failure = true)
+                    // Streaming JSON can encounter transport IO while its decoder is active.
+                    val failedStage = if (streamedBody && error is IOException) Stage.HTTP_BODY else stage
+                    append("#$id FAIL $failedStage $clean ms=${(System.nanoTime() - start) / 1_000_000L} cause=$causes ${memory()}", failure = true)
                 }
             }
             throw error

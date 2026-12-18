@@ -9,11 +9,17 @@ import ir.exam.app.domain.bank.ReferenceBankRow
 import ir.exam.app.domain.bank.withFormulaTokens
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.PushbackInputStream
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.DecodeSequenceMode
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.decodeToSequence
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -38,12 +44,14 @@ import okhttp3.Request
  */
 class ReferenceBankRepository(
     private val base: String = ReferenceBankContract.BASE,
-    cacheDir: File? = null
+    cacheDir: File? = null,
+    // Optional transport injection for isolated tests; production keeps the shared RelayHttp client.
+    clientOverride: OkHttpClient? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** V370 — کشِ دیسکی فقط وقتی مسیر داده شد فعال است (در آزمون‌ها null است). */
-    private val client: OkHttpClient = if (cacheDir == null) {
+    private val client: OkHttpClient = clientOverride ?: if (cacheDir == null) {
         // V422 — شارد بانک مرجع چند مگابایتی است و در دادهٔ همراه اول کند خوانده می‌شود؛
         // سقف انتظار خواندن ۳۰ ثانیه برای همین درخواست‌ها کم بود و «خطا در سرور» می‌داد.
         RelayHttp.withLongRead(45_000L)
@@ -111,13 +119,12 @@ class ReferenceBankRepository(
         }.getOrNull()
     }
 
-    /** پایه‌های ۱ تا ۹ از فهرست کامل و پایه‌های بالاتر از همهٔ تکه‌ها خوانده می‌شوند. */
+    /** Same public objects as the website; stream catalogs rather than buffering complete bodies. */
     suspend fun catalog(grade: Int, track: String = ""): List<ReferenceBankRow> = withContext(Dispatchers.IO) {
         if (grade >= 10) shardedCatalog(grade, track)?.let { return@withContext it }
-        val raw = fetch(ReferenceBankContract.catalogPath(grade))
-        val path = ReferenceBankContract.catalogPath(grade)
-        val rows = BankDiagnostics.trace(Stage.CATALOG_DECODE, path) { json.decodeFromString<List<ReferenceBankRow>>(raw) }
-        BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, path) { rows.map { it.withFormulaTokens() } }
+        val rows = ArrayList<ReferenceBankRow>()
+        readCatalog(ReferenceBankContract.catalogPath(grade), false, rows, CatalogStrings(), coroutineContext)
+        BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, ReferenceBankContract.catalogPath(grade)) { rows }
     }
 
     @Serializable
@@ -126,44 +133,108 @@ class ReferenceBankRepository(
         val rows: List<ReferenceBankRow> = emptyList()
     )
 
-    private fun decodeShard(raw: String, path: String): CatalogShard =
-        BankDiagnostics.trace(Stage.CATALOG_DECODE, path) {
-            // Keep both existing supported shapes; an expected object-to-array fallback is not a failure.
-            runCatching { json.decodeFromString<CatalogShard>(raw) }.getOrNull()
-                ?: CatalogShard(rows = json.decodeFromString<List<ReferenceBankRow>>(raw))
+    /** Per-load canonical copies of repeated metadata only. Never intern text, IDs or image URLs. */
+    private class CatalogStrings {
+        private val strings = HashMap<String, String>()
+        private val memberships = HashMap<List<String>, List<String>>()
+        private fun shared(value: String): String = strings[value] ?: value.also {
+            if (strings.size < 8192 && value.length <= 512) strings[value] = value
         }
+        private fun sharedTracks(value: List<String>): List<String> = memberships[value] ?: value.also {
+            if (memberships.size < 64 && value.size <= 16) memberships[value] = value
+        }
+        fun normalize(row: ReferenceBankRow, inheritedTrack: String = ""): ReferenceBankRow {
+            val track = if (row.track.isBlank() && inheritedTrack.isNotBlank()) inheritedTrack else row.track
+            val tracks = row.eligibleTracks.map(::shared)
+            return row.copy(
+                track = shared(track), subject = shared(row.subject), chapter = shared(row.chapter),
+                topic = shared(row.topic), area = shared(row.area), typeFa = shared(row.typeFa),
+                type = shared(row.type), difficultyFa = shared(row.difficultyFa),
+                sharedBank = shared(row.sharedBank), eligibleTracks = sharedTracks(tracks)
+            ).withFormulaTokens()
+        }
+    }
 
-    /** نبود تکه (۴۰۴) طبیعی است؛ خطاهای دیگر نباید به دادهٔ ناقص تبدیل شوند. */
-    private suspend fun catalogPartOrNull(path: String): String? = withContext(Dispatchers.IO) {
-        val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
-        BankDiagnostics.trace(Stage.HTTP_EXECUTE, path) { span ->
-            client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
-                span.status(response.code)
-                if (response.code == 404) null
-                else {
-                    if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
-                    BankDiagnostics.trace(Stage.HTTP_BODY, path) { response.body?.string() ?: error("پاسخ فهرست بانک خالی است") }
-                }
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun decodeShard(
+        input: InputStream, path: String, out: MutableList<ReferenceBankRow>,
+        strings: CatalogStrings, context: CoroutineContext
+    ) = BankDiagnostics.trace(Stage.CATALOG_DECODE, path, streamedBody = true) {
+        val stream = PushbackInputStream(input, 1)
+        var first = stream.read()
+        while (first == 32 || first == 9 || first == 10 || first == 13) first = stream.read()
+        if (first >= 0) stream.unread(first)
+        if (first == '['.code) {
+            // No whole-body String, JSON tree, per-shard list, or second complete normalized list.
+            json.decodeToSequence<ReferenceBankRow>(stream, DecodeSequenceMode.ARRAY_WRAPPED).forEach { row ->
+                context.ensureActive()
+                out.add(strings.normalize(row))
+            }
+        } else {
+            // Retain the legacy wrapped-object format and its inherited shard.track behavior.
+            val shard = json.decodeFromStream<CatalogShard>(stream)
+            shard.rows.forEach { row ->
+                context.ensureActive()
+                out.add(strings.normalize(row, shard.track))
             }
         }
     }
 
-    private suspend fun shardedCatalog(grade: Int, track: String): List<ReferenceBankRow>? = coroutineScope {
-        // چهار تکه هم‌زمان، تا ۳۲ دانلود و تجزیهٔ هم‌زمان حافظهٔ گوشی را اشغال نکند.
-        val shards = mutableListOf<CatalogShard>()
-        for (batch in (1..CATALOG_MAX_PARTS).toList().chunked(4)) {
-            shards += batch.map { part -> async {
-                val path = ReferenceBankContract.catalogShardPath(grade, part)
-                catalogPartOrNull(path)?.let { decodeShard(it, path) }
-            } }.awaitAll().filterNotNull()
+    /** A missing optional part is 404 only; never convert failed/invalid parts into a partial bank. */
+    private fun readCatalog(
+        path: String, optionalPart: Boolean, out: MutableList<ReferenceBankRow>,
+        strings: CatalogStrings, context: CoroutineContext
+    ): Boolean {
+        val url = base.trimEnd('/') + "/" + ReferenceBankContract.shardUrl(path)
+        val request = Request.Builder().url(url).get().build()
+        val checkpoint = out.size
+        fun read(requestToRead: Request, cacheOnly: Boolean = false): Boolean =
+            BankDiagnostics.trace(Stage.HTTP_EXECUTE, path) { span ->
+                context.ensureActive()
+                client.newCall(requestToRead).execute().use { response ->
+                    span.status(response.code)
+                    if (optionalPart && response.code == 404) false
+                    else if (cacheOnly && !response.isSuccessful) false
+                    else {
+                        if (!response.isSuccessful) error("دریافت فهرست بانک ناموفق بود (HTTP ${response.code})")
+                        val body = response.body ?: error("پاسخ فهرست بانک خالی است")
+                        BankDiagnostics.trace(Stage.HTTP_BODY, path) {
+                            decodeShard(body.byteStream(), path, out, strings, context)
+                        }
+                        true
+                    }
+                }
+            }
+        try {
+            return read(request)
+        } catch (network: IOException) {
+            // The old catalog cache fallback is retained, but it too reads a stream, never a String.
+            out.subList(checkpoint, out.size).clear()
+            if (optionalPart) throw network
+            val forced = request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build()
+            val cached = BankDiagnostics.trace(Stage.HTTP_CACHE, path) {
+                try { read(forced, cacheOnly = true) } catch (_: IOException) {
+                    out.subList(checkpoint, out.size).clear()
+                    false
+                }
+            }
+            if (cached) return true
+            throw network
         }
-        if (shards.isEmpty()) return@coroutineScope null
-        BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, ReferenceBankContract.catalogPath(grade)) {
-            shards.flatMap { shard -> shard.rows.map { row ->
-                val withTrack = if (row.track.isBlank() && shard.track.isNotBlank()) row.copy(track = shard.track) else row
-                withTrack.withFormulaTokens()
-            } }
+    }
+
+    private suspend fun shardedCatalog(grade: Int, track: String): List<ReferenceBankRow>? {
+        // One active response and one decoded row at a time: Android may have only a 192 MiB heap.
+        // Like the site, return all available parts in order; track/subject filters stay in UIState.
+        val rows = ArrayList<ReferenceBankRow>()
+        val strings = CatalogStrings()
+        var found = false
+        for (part in 1..CATALOG_MAX_PARTS) {
+            coroutineContext.ensureActive()
+            if (readCatalog(ReferenceBankContract.catalogShardPath(grade, part), true, rows, strings, coroutineContext)) found = true
         }
+        // All rows have already been normalized while decoding; report completion without copying them.
+        return if (found) BankDiagnostics.trace(Stage.CATALOG_NORMALIZE, ReferenceBankContract.catalogPath(grade)) { rows } else null
     }
 
     /** V370 — فهرست شناسه → صفحه، یک‌بار در هر نشست؛ نبودنش یعنی شارد صفحه‌ای نیست. */
