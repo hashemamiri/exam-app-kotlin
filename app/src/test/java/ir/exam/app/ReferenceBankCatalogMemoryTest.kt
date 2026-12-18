@@ -201,7 +201,13 @@ class ReferenceBankCatalogMemoryTest {
     @Test fun `heap failure does not trigger a second download or whole catalog fallback`() = runBlocking {
         val error = OutOfMemoryError("private")
         val r = repo { _, _ -> throw error }
-        try { r.catalog(11); fail() } catch (caught: OutOfMemoryError) { assertSame(error, caught) }
+        try { r.catalog(11); fail() } catch (caught: OutOfMemoryError) {
+            // Coroutine stack-trace recovery may copy the exception across withContext.
+            // It must still be the original heap failure, not a replacement or swallowed error.
+            assertEquals(error.javaClass, caught.javaClass)
+            assertEquals(error.message, caught.message)
+            assertSame(error, generateSequence<Throwable>(caught) { it.cause }.take(8).last())
+        }
         assertEquals(1, calls.size)
         assertFalse(calls.any { it.contains("/g11.json?") })
     }
