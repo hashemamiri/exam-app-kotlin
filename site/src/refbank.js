@@ -134,6 +134,17 @@
         eligible.length === 1 && eligible[0] === 'انسانی') {
       return eligible;
     }
+    // V427: Psychology is Humanities+Maaref; Ahkam2 is Maaref ONLY.
+    if (row.grade === 11 && !String(row.track || '').trim() &&
+        String(row.subject || '').trim() === 'روان‌شناسی' && row.shared_bank === 'psychology-shared-g11-e8e69ae013f00a12' &&
+        eligible.length === 2 && eligible.indexOf('انسانی') >= 0 && eligible.indexOf('علوم و معارف اسلامی') >= 0) {
+      return eligible;
+    }
+    if (row.grade === 11 && !String(row.track || '').trim() &&
+        String(row.subject || '').trim() === 'احکام (۲)' && row.shared_bank === 'ahkam2-maaref-g11-733bf835f86e36f1' &&
+        eligible.length === 1 && eligible[0] === 'علوم و معارف اسلامی') {
+      return eligible;
+    }
     // V384: exact two-track membership, explicit lesson and archive marker.
     /* V405 — «اقتصاد» از این نقشه خارج شد: g10 با track صریح «انسانی» و g11 با
        track صریح «علوم و معارف اسلامی» ثبت می‌شود (مسیر عادیِ track، بدون عضویت دو رشته). */
@@ -410,10 +421,11 @@
   var G11_DINI_ARABIC_REVISION = 'dini-arabic-g11-v419-v1';
   var G11_HUMANITIES_REVISION = 'humanities-g11-v420-v1';
   var G11_HUMANITIES_ONLY_REVISION = 'humanities-only-g11-v421-v1';
+  var G11_PSYCHOLOGY_AHKAM2_REVISION = 'psychology-ahkam2-g11-v427-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
       (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION + '&a=' + G10_ARABIC_REVISION : '') +
-      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION + '&v417=' + G11_ENGLISH_REVISION + '&v418=' + G11_FARSI_WRITING_REVISION + '&v419=' + G11_DINI_ARABIC_REVISION + '&v420=' + G11_HUMANITIES_REVISION + '&v421=' + G11_HUMANITIES_ONLY_REVISION : '');
+      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION + '&v417=' + G11_ENGLISH_REVISION + '&v418=' + G11_FARSI_WRITING_REVISION + '&v419=' + G11_DINI_ARABIC_REVISION + '&v420=' + G11_HUMANITIES_REVISION + '&v421=' + G11_HUMANITIES_ONLY_REVISION + '&v427=' + G11_PSYCHOLOGY_AHKAM2_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا

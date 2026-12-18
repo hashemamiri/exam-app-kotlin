@@ -48,7 +48,7 @@ class V424_BankEntryFilterTest {
         assertTrue(s.copy(referenceTrack = "هنرستان").referenceSubjectOptions.isEmpty())
     }
     @Test fun metadataContainsNoQuestionPayload() {
-        assertEquals("2e41eb0947aab06ce58514f527043ebbc910976d4dc43ff3388c219e26156056", ReferenceBankFilterFacets.SOURCE_SHA256)
+        assertEquals("39e89983cd2ae5e1bc3d8a8ed99a986d11894913a14479dc3100b5355820efac", ReferenceBankFilterFacets.SOURCE_SHA256)
         assertTrue(ReferenceBankFilterFacets.rows.isNotEmpty())
         ReferenceBankFilterFacets.rows.forEach { r ->
             assertEquals(0L, r.id)
