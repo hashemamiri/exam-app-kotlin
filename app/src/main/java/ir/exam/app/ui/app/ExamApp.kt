@@ -87,7 +87,6 @@ import ir.exam.app.ui.auth.AuthViewModel
 import ir.exam.app.ui.auth.SignInScreen
 import ir.exam.app.ui.bank.QuestionBankScreen
 import ir.exam.app.ui.billing.WalletScreen
-import ir.exam.app.ui.builder.BuilderBankSourceDialog
 import ir.exam.app.ui.builder.ExamBuilderScreen
 import ir.exam.app.ui.builder.ExamBuilderViewModel
 import ir.exam.app.ui.builder.BankQuestionOption
@@ -172,9 +171,9 @@ private fun AuthenticatedExamApp(
     val appContext = LocalContext.current.applicationContext
     val authState by authViewModel.state.collectAsState()
     val apkUpdateManager = remember(appContext) { ApkUpdateManager(appContext) }
-    // V430 — منبع بانک سؤال، انتخاب‌شده از منوی سه‌گزینه‌ای کارت «بانک سؤال» در بخش کارت‌ها.
-    var bankChooserOpen by remember { mutableStateOf(false) }
-    var bankSource by remember { mutableStateOf(ir.exam.app.ui.bank.BankSource.PERSONAL) }
+    // V430.2 — شمارندهٔ درخواست «انتخاب بانک سؤال»: با هر بار زدن کارت «بانک سؤال» در بخش
+    // کارت‌ها یکی زیاد می‌شود و پنجرهٔ انتخاب منبع داخل خود صفحهٔ بانک باز می‌شود.
+    var bankSourceAsk by remember { mutableStateOf(0) }
     val updateViewModel = remember(user.id) {
         UpdateViewModel(UpdateUseCase(SupabaseAppUpdateRepository()), apkUpdateManager)
     }
@@ -635,7 +634,7 @@ private fun AuthenticatedExamApp(
                     )
                 }
                 MainPage.QUESTION_BANK -> if (user.role == UserRole.TEACHER) {
-                    QuestionBankScreen(initialSource = bankSource) { items ->
+                    QuestionBankScreen(askTick = bankSourceAsk) { items ->
                         editingExamId = null
                         importedExam = items.toExamImportDraft()
                         builderCameFromPrint = false
@@ -704,7 +703,7 @@ private fun AuthenticatedExamApp(
                         cycleKey = cardsCycleKey,
                         onStats = { reportsSection = "stats"; page = MainPage.REPORTS },
                         onGradeList = { reportsSection = "grades"; page = MainPage.REPORTS },
-                        onQuestionBank = { bankChooserOpen = true },
+                        onQuestionBank = { bankSourceAsk += 1; page = MainPage.QUESTION_BANK },
                         onGrading = {
                             gradingPendingOnly = false
                             gradingGradedOnly = false
@@ -900,28 +899,6 @@ private fun AuthenticatedExamApp(
     // (مجوز REQUEST_INSTALL_PACKAGES حذف شد). کاربر فقط دو گزینهٔ فروشگاه می‌بیند:
     // «دریافت از مایکت» و «دریافت از بازار»؛ نصب را خود فروشگاه انجام می‌دهد.
     val storeInstall = ir.exam.app.core.update.StoreChannel.installedFromStore(appContext)
-
-    // V430 — منوی سه‌گزینه‌ای بانک سؤال؛ با زدن کارت «بانک سؤال» در بخش کارت‌ها باز می‌شود.
-    if (bankChooserOpen) {
-        BuilderBankSourceDialog(
-            onDismiss = { bankChooserOpen = false },
-            onReference = {
-                bankChooserOpen = false
-                bankSource = ir.exam.app.ui.bank.BankSource.REFERENCE
-                page = MainPage.QUESTION_BANK
-            },
-            onSchool = {
-                bankChooserOpen = false
-                bankSource = ir.exam.app.ui.bank.BankSource.SCHOOL
-                page = MainPage.QUESTION_BANK
-            },
-            onPersonal = {
-                bankChooserOpen = false
-                bankSource = ir.exam.app.ui.bank.BankSource.PERSONAL
-                page = MainPage.QUESTION_BANK
-            }
-        )
-    }
 
     updateState.update?.takeIf { remote ->
         // V430 — نسخهٔ نصب‌شده از فروشگاه، پنجرهٔ ورود را نمی‌بیند؛ به‌روزرسانی کار خود فروشگاه است.

@@ -63,7 +63,7 @@ import ir.exam.app.ui.math.NativeMathText
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuestionBankScreen(
-    initialSource: BankSource = BankSource.PERSONAL,
+    askTick: Int = 0,
     onUseInExam: (List<BankQuestionOption>) -> Unit
 ) {
     val context = LocalContext.current
@@ -73,15 +73,12 @@ fun QuestionBankScreen(
     val state by viewModel.state.collectAsState()
     // V430 — «سایر موارد» بانک شخصی داخل یک پنجرهٔ پاپ‌آپ فیلترشو.
     var filtersOpen by remember { mutableStateOf(false) }
-    // V430 — منبعی که کاربر از منوی سه‌گزینه‌ای کارت «بانک سؤال» انتخاب کرده است؛ همان لحظه باز می‌شود.
-    LaunchedEffect(initialSource) {
-        when (initialSource) {
-            BankSource.REFERENCE -> viewModel.openReferenceBank(true)
-            BankSource.SCHOOL -> viewModel.openSchoolBank(true)
-            BankSource.PERSONAL -> Unit
-        }
+    // V430.2 — پنجرهٔ «انتخاب بانک سؤال»: مرجع / مدرسه / شخصی. داخل همین صفحه رسم می‌شود تا
+    // هیچ وابستگی‌ای به بستهٔ دیگر نداشته باشیم.
+    var sourcePickerOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(askTick) {
+        if (askTick > 0) sourcePickerOpen = true
     }
-
     var editing by remember { mutableStateOf<BankQuestionOption?>(null) }
     var deleting by remember { mutableStateOf<BankQuestionOption?>(null) }
     var newCategory by remember { mutableStateOf(false) }
@@ -158,7 +155,40 @@ fun QuestionBankScreen(
     }
     }
 
+    // V430.2 — منوی سه‌گزینه‌ای بانک سؤال (وقتی کارت «بانک سؤال» از بخش کارت‌ها زده می‌شود)
+    if (sourcePickerOpen) {
+        AlertDialog(
+            onDismissRequest = { sourcePickerOpen = false },
+            title = { Text("انتخاب بانک سؤال") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            sourcePickerOpen = false
+                            viewModel.openReferenceBank(true)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("بانک مرجع") }
+                    OutlinedButton(
+                        onClick = {
+                            sourcePickerOpen = false
+                            viewModel.openSchoolBank(true)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("بانک مدرسه") }
+                    OutlinedButton(
+                        onClick = { sourcePickerOpen = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("بانک شخصی") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { sourcePickerOpen = false }) { Text("انصراف") } }
+        )
+    }
+
     // V430 — «سایر موارد» بانک شخصی: سطح دشواری و دسته‌ها در یک پنجرهٔ پاپ‌آپ فیلترشو.
+
     if (filtersOpen) {
         AlertDialog(
             onDismissRequest = { filtersOpen = false },
