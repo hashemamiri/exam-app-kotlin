@@ -110,11 +110,11 @@ class V430_StoreUpdatePolicyTest {
 
     @Test
     fun questionBankCardOpensThreeSourceMenu() {
-        assertTrue("onQuestionBank = { bankChooserOpen = true }" in appShell)
-        assertTrue("BuilderBankSourceDialog(" in appShell)
-        assertTrue("BankSource.REFERENCE" in appShell)
-        assertTrue("BankSource.SCHOOL" in appShell)
-        assertTrue("QuestionBankScreen(initialSource = bankSource)" in appShell)
+        assertTrue("var bankSourceAsk by remember { mutableStateOf(0) }" in appShell)
+        assertTrue("انتخاب بانک سؤال" in bank)
+        assertTrue("askTick = bankSourceAsk" in appShell)
+        assertTrue("onQuestionBank = { bankSourceAsk += 1; page = MainPage.QUESTION_BANK }" in appShell)
+        assertTrue("QuestionBankScreen(askTick = bankSourceAsk)" in appShell)
         assertTrue("enum class BankSource" in bankSource)
     }
 
@@ -124,7 +124,7 @@ class V430_StoreUpdatePolicyTest {
         assertFalse("فیلتر مرجع" in bank)
         assertTrue("فیلتر بانک شخصی" in bank)
         assertTrue("فیلترها" in bank)
-        assertTrue("initialSource: BankSource = BankSource.PERSONAL" in bank)
+        assertTrue("askTick: Int = 0," in bank)
         assertTrue("state.difficulty == level" in bank)
         assertTrue("state.categoryId == category.id" in bank)
         assertTrue("پاک‌کردن فیلترها" in bank)
