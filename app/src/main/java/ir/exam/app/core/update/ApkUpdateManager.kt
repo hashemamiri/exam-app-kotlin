@@ -101,6 +101,16 @@ class ApkUpdateManager(private val context: Context) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             appContext.packageManager.canRequestPackageInstalls()
 
+    /**
+     * V430 — بازکردن صفحهٔ برنامه در فروشگاه انتخاب‌شده (مایکت / بازار).
+     * هیچ دانلود یا نصب مستقیمی داخل برنامه انجام نمی‌شود؛ نصب کار خود فروشگاه است.
+     */
+    fun openStorePage(store: ir.exam.app.core.update.UpdateStore): Result<Unit> = runCatching {
+        check(ir.exam.app.core.update.StoreChannel.openStore(appContext, store)) {
+            "صفحهٔ برنامه در " + store.label + " باز نشد؛ دوباره تلاش کنید."
+        }
+    }
+
     fun unknownSourcesSettingsIntent(): Intent = Intent(
         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
         Uri.parse("package:${appContext.packageName}")

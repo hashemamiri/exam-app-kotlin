@@ -171,6 +171,9 @@ private fun AuthenticatedExamApp(
     val appContext = LocalContext.current.applicationContext
     val authState by authViewModel.state.collectAsState()
     val apkUpdateManager = remember(appContext) { ApkUpdateManager(appContext) }
+    // V430 — منبع بانک سؤال، انتخاب‌شده از منوی سه‌گزینه‌ای کارت «بانک سؤال» در بخش کارت‌ها.
+    var bankChooserOpen by remember { mutableStateOf(false) }
+    var bankSource by remember { mutableStateOf(ir.exam.app.ui.bank.BankSource.PERSONAL) }
     val updateViewModel = remember(user.id) {
         UpdateViewModel(UpdateUseCase(SupabaseAppUpdateRepository()), apkUpdateManager)
     }
@@ -631,7 +634,7 @@ private fun AuthenticatedExamApp(
                     )
                 }
                 MainPage.QUESTION_BANK -> if (user.role == UserRole.TEACHER) {
-                    QuestionBankScreen { items ->
+                    QuestionBankScreen(initialSource = bankSource) { items ->
                         editingExamId = null
                         importedExam = items.toExamImportDraft()
                         builderCameFromPrint = false
@@ -700,7 +703,7 @@ private fun AuthenticatedExamApp(
                         cycleKey = cardsCycleKey,
                         onStats = { reportsSection = "stats"; page = MainPage.REPORTS },
                         onGradeList = { reportsSection = "grades"; page = MainPage.REPORTS },
-                        onQuestionBank = { page = MainPage.QUESTION_BANK },
+                        onQuestionBank = { bankChooserOpen = true },
                         onGrading = {
                             gradingPendingOnly = false
                             gradingGradedOnly = false
@@ -892,121 +895,85 @@ private fun AuthenticatedExamApp(
         ir.exam.app.core.push.PushRegistrar.sync(pushContext, user.id)
     }
 
-    val latestApkPath by rememberUpdatedState(updateState.downloadedApkPath)
-    fun openInstaller(path: String) {
-        apkUpdateManager.launchInstaller(path)
-            .onSuccess { updateViewModel.reportInstallerOpened() }
-            .onFailure(updateViewModel::reportInstallError)
-    }
-    val updateInstallLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        val path = latestApkPath
-        if (path != null && apkUpdateManager.canRequestPackageInstalls()) {
-            openInstaller(path)
-        } else if (path != null) {
-            updateViewModel.reportPermissionRequired()
-        }
-    }
-    fun requestInstaller(path: String) {
-        if (apkUpdateManager.canRequestPackageInstalls()) {
-            openInstaller(path)
-        } else {
-            updateViewModel.reportPermissionRequired()
-            try {
-                updateInstallLauncher.launch(apkUpdateManager.unknownSourcesSettingsIntent())
-            } catch (error: ActivityNotFoundException) {
-                updateViewModel.reportInstallError(error)
-            }
-        }
-    }
+    // V430 — سیاست تازهٔ به‌روزرسانی: برنامه هیچ APK‌ای دانلود یا نصب نمی‌کند
+    // (مجوز REQUEST_INSTALL_PACKAGES حذف شد). کاربر فقط دو گزینهٔ فروشگاه می‌بیند:
+    // «دریافت از مایکت» و «دریافت از بازار»؛ نصب را خود فروشگاه انجام می‌دهد.
+    val storeInstall = ir.exam.app.core.update.StoreChannel.installedFromStore(appContext)
 
-    // دانلود کامل شد → نصب‌کننده را خودکار باز کن (همان رفتار صفحه «درباره»).
-    LaunchedEffect(updateState.autoInstallPending, updateState.downloadedApkPath) {
-        val path = updateState.downloadedApkPath
-        if (updateState.autoInstallPending && path != null) {
-            updateViewModel.markAutoInstallHandled()
-            requestInstaller(path)
-        }
+    // V430 — منوی سه‌گزینه‌ای بانک سؤال؛ با زدن کارت «بانک سؤال» در بخش کارت‌ها باز می‌شود.
+    if (bankChooserOpen) {
+        ir.exam.app.ui.builder.BuilderBankSourceDialog(
+            onDismiss = { bankChooserOpen = false },
+            onReference = {
+                bankChooserOpen = false
+                bankSource = ir.exam.app.ui.bank.BankSource.REFERENCE
+                page = MainPage.QUESTION_BANK
+            },
+            onSchool = {
+                bankChooserOpen = false
+                bankSource = ir.exam.app.ui.bank.BankSource.SCHOOL
+                page = MainPage.QUESTION_BANK
+            },
+            onPersonal = {
+                bankChooserOpen = false
+                bankSource = ir.exam.app.ui.bank.BankSource.PERSONAL
+                page = MainPage.QUESTION_BANK
+            }
+        )
     }
 
     updateState.update?.takeIf { remote ->
-        !updatePromptDismissed && updateState.downloadedApkPath == null
+        // V430 — نسخهٔ نصب‌شده از فروشگاه، پنجرهٔ ورود را نمی‌بیند؛ به‌روزرسانی کار خود فروشگاه است.
+        !updatePromptDismissed && !storeInstall
     }?.let { remote ->
         UpdatePromptDialog(
             remoteName = remote.name,
             // V208 — فقط تیترهای نسخهٔ جدید (نه سه نسخهٔ اخیر)
             notes = ir.exam.app.core.update.ReleaseNotes.latestBullets(remote.notesFa).ifEmpty { remote.notesFa.take(3) },
-            downloading = updateState.downloading,
-            downloadFraction = updateState.downloadFraction,
-            progressText = updateState.progressText,
             message = updateState.message,
             error = updateState.error,
-            onDownload = updateViewModel::downloadAndInstall,
-            onDismiss = { updatePromptDismissed = true },
-            onBrowserFallback = {
-                updatePromptDismissed = true
-                appContext.openUrlSafely(remote.apkUrl, onFailure = updateViewModel::reportInstallError)
-            }
+            onStore = updateViewModel::openStore,
+            onDismiss = { updatePromptDismissed = true }
         )
     }
 }
-
 /**
- * پنجره دریافت نسخه جدید با سه حالت:
- * ۱) آماده دریافت → دکمه «دریافت نسخه» + «بعداً»
- * ۲) در حال دانلود → نوار پیشرفت/متن «در انتظار اتصال اینترنت…» + «پنهان‌کردن»
- * ۳) خطا → متن خطای واقعی + «تلاش دوباره» + «دریافت با مرورگر»
+ * V430 — پنجرهٔ «بروزرسانی جدید»: فقط دو گزینهٔ فروشگاه + «بعداً».
+ *   ۱) «دریافت از مایکت» → myket://details?id=ir.exam.app
+ *   ۲) «دریافت از بازار» → bazaar://details?id=ir.exam.app
+ * هیچ دانلود یا نصبی داخل برنامه انجام نمی‌شود و نوار پیشرفت هم ندارد.
  */
 @Composable
 private fun UpdatePromptDialog(
     remoteName: String,
     notes: List<String>,
-    downloading: Boolean,
-    downloadFraction: Float?,
-    progressText: String?,
     message: String?,
     error: String?,
-    onDownload: () -> Unit,
-    onDismiss: () -> Unit,
-    onBrowserFallback: () -> Unit
+    onStore: (ir.exam.app.core.update.UpdateStore) -> Unit,
+    onDismiss: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { if (!downloading) onDismiss() },
-        title = {
-            Text(if (downloading) "در حال دریافت نسخه $remoteName" else "بروزرسانی جدید")
-        },
+        onDismissRequest = onDismiss,
+        title = { Text("بروزرسانی جدید") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!downloading) {
-                    Text("نسخه $remoteName آماده دریافت است.")
-                    notes.forEach { note ->
-                        Text("• $note", style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    downloadFraction?.let {
-                        LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
-                    } ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    progressText?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text("نسخه $remoteName آماده است. برنامه را از یکی از فروشگاه‌های زیر به‌روزرسانی کنید:")
+                notes.forEach { note ->
+                    Text("• $note", style = MaterialTheme.typography.bodySmall)
                 }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { onStore(ir.exam.app.core.update.UpdateStore.MYKEY) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("دریافت از مایکت") }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { onStore(ir.exam.app.core.update.UpdateStore.BAZAAR) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("دریافت از بازار") }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = {
-            when {
-                downloading -> TextButton(onClick = onDismiss) { Text("پنهان‌کردن") }
-                error != null -> Button(onClick = onDownload) { Text("تلاش دوباره") }
-                else -> Button(onClick = onDownload) { Text("دریافت نسخه") }
-            }
-        },
-        dismissButton = {
-            when {
-                downloading -> Unit
-                error != null -> TextButton(onClick = onBrowserFallback) { Text("دریافت با مرورگر") }
-                else -> TextButton(onClick = onDismiss) { Text("بعداً") }
-            }
-        }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بعداً") } }
     )
 }
 

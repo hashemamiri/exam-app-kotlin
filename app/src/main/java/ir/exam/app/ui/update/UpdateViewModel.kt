@@ -121,6 +121,21 @@ class UpdateViewModel(
         }
     }
 
+    /** V430 — بازکردن صفحهٔ برنامه در فروشگاه انتخاب‌شده؛ نصب را خود فروشگاه انجام می‌دهد. */
+    fun openStore(store: ir.exam.app.core.update.UpdateStore) {
+        val remote = _state.value.update
+        apkUpdateManager.openStorePage(store)
+            .onSuccess {
+                val tail = remote?.let { "؛ نسخهٔ " + it.name + " را از همان‌جا نصب کنید." }
+                    ?: "؛ نسخهٔ تازه را از همان‌جا نصب کنید."
+                _state.value = _state.value.copy(
+                    message = "صفحهٔ برنامه در " + store.label + " باز شد" + tail,
+                    error = null
+                )
+            }
+            .onFailure { error -> _state.value = _state.value.copy(error = safeUpdateError(error)) }
+    }
+
     fun markAutoInstallHandled() {
         _state.update { it.copy(autoInstallPending = false) }
     }
