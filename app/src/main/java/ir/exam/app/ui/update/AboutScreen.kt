@@ -46,14 +46,6 @@ fun AboutScreen(
     // بدون نیاز به لمس دکمه دیده شود.
     LaunchedEffect(Unit) { viewModel.check(BuildConfig.VERSION_CODE) }
 
-    LaunchedEffect(state.autoInstallPending, state.downloadedApkPath) {
-        val path = state.downloadedApkPath
-        if (state.autoInstallPending && path != null) {
-            viewModel.markAutoInstallHandled()
-            requestInstall(path)
-        }
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
