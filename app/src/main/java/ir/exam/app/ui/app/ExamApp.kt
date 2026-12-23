@@ -87,6 +87,7 @@ import ir.exam.app.ui.auth.AuthViewModel
 import ir.exam.app.ui.auth.SignInScreen
 import ir.exam.app.ui.bank.QuestionBankScreen
 import ir.exam.app.ui.billing.WalletScreen
+import ir.exam.app.ui.builder.BuilderBankSourceDialog
 import ir.exam.app.ui.builder.ExamBuilderScreen
 import ir.exam.app.ui.builder.ExamBuilderViewModel
 import ir.exam.app.ui.builder.BankQuestionOption
@@ -902,7 +903,7 @@ private fun AuthenticatedExamApp(
 
     // V430 — منوی سه‌گزینه‌ای بانک سؤال؛ با زدن کارت «بانک سؤال» در بخش کارت‌ها باز می‌شود.
     if (bankChooserOpen) {
-        ir.exam.app.ui.builder.BuilderBankSourceDialog(
+        BuilderBankSourceDialog(
             onDismiss = { bankChooserOpen = false },
             onReference = {
                 bankChooserOpen = false
