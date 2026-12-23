@@ -36,7 +36,7 @@ function response(data,status=200){return {ok:status===200,status,text:async()=>
  for(let g=1;g<=12;g++){
   x.select('پایه',String(g));const u=x.window.__bankUI;
   ok(u.st.grade===g,'grade selected');ok(u.st.rows.length===0,'metadata never populate question results');
-  ok(g===12?u.subjectOptions().length===0:u.subjectOptions().length>0,'cold subjects grade '+g);
+  ok(u.subjectOptions().length>0,'cold subjects grade '+g);
   if(g>=10){for(const t of u.trackOptions()){
    x.select('رشته',t);const expected=x.window.BankFilterFacets.rows.filter(r=>r.grade===g&&x.window.__matches(r,t));
    ok(JSON.stringify([...u.subjectOptions()].sort())===JSON.stringify([...new Set(expected.map(r=>r.subject).filter(Boolean))].sort()),'exact track scope '+g+' '+t);

@@ -22,6 +22,10 @@
       --env-file ~/.exam_s3 --apply
 
 بدون --apply فقط گزارش میدهد و هیچ چیز آپلود نمیشود.
+
+V428 — هر فایل تا ۴ بار تلاش می‌شود و آپلودهای موفق در <پوشه>_uploaded.txt
+(کنار پوشه، نه داخل آن) ثبت می‌شوند؛ با --resume همان فایل‌ها (با همان محتوا) رد
+می‌شوند، پس قطع شدن شبکه در میانهٔ کار به معنی شروع دوباره نیست.
 """
 import argparse
 import datetime
@@ -31,11 +35,13 @@ import json
 import os
 import pathlib
 import sys
+import time
 import urllib.parse
 import urllib.request
 
 PREFIX = "reference-bank"
 EXPIRES = 300
+ATTEMPTS = 4
 
 CT = {
     ".json": "application/json; charset=utf-8",
@@ -140,6 +146,7 @@ def main():
     ap.add_argument("--env-file")
     ap.add_argument("--base", help="آدرس عمومی رسانه، فقط برای مانیفست خروجی")
     ap.add_argument("--only", help="فقط یک فایل مشخص برحسب مسیر نسبی به publish بارگذاری شود")
+    ap.add_argument("--resume", action="store_true", help="فایل‌هایی که قبلاً با همین محتوا آپلود شده‌اند رد شوند")
     args = ap.parse_args()
     load_env_file(args.env_file)
     c = cfg()
@@ -178,26 +185,43 @@ def main():
     public_base = (args.base or c["public"]).rstrip("/")
     if not public_base:
         public_base = c["endpoint"] + "/" + c["bucket"]
-    out, done = [], 0
+    out, done, skipped = [], 0, 0
+    log = root.resolve().parent / (root.resolve().name + "_uploaded.txt")
+    before = set()
+    if args.resume and log.is_file():
+        before = set(log.read_text(encoding="utf-8").splitlines())
     for p in files:
         rel = p.relative_to(root).as_posix()
         key = PREFIX + "/" + rel
         ct = CT.get(p.suffix.lower(), "application/octet-stream")
         data = p.read_bytes()
-        url, headers = presigned_put(c, key, ct, len(data))
-        req = urllib.request.Request(url, data=data, headers=headers, method="PUT")
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                if r.status not in (200, 201, 204):
-                    raise RuntimeError("HTTP " + str(r.status))
-        except Exception as e:
-            print("REFERENCE_BANK_UPLOAD: FAIL —", rel, "→", str(e)[:160])
-            return 1
+        mark = c["bucket"] + "/" + key + " " + sha256_hex(data)
+        if mark in before:
+            skipped += 1
+        else:
+            for attempt in range(1, ATTEMPTS + 1):
+                url, headers = presigned_put(c, key, ct, len(data))
+                req = urllib.request.Request(url, data=data, headers=headers, method="PUT")
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        if r.status not in (200, 201, 204):
+                            raise RuntimeError("HTTP " + str(r.status))
+                    break
+                except Exception as e:
+                    if attempt == ATTEMPTS:
+                        print("REFERENCE_BANK_UPLOAD: FAIL —", rel, "→", str(e)[:160])
+                        print("برای ادامه از همین‌جا، همان دستور را با --resume دوباره اجرا کنید.")
+                        return 1
+                    time.sleep(2 * attempt)
+            with log.open("a", encoding="utf-8") as fh:
+                fh.write(mark + "\n")
         out.append({"key": key, "bytes": len(data), "sha256": sha256_hex(data),
                     "url": public_base + "/" + key})
         done += 1
         if done % 250 == 0:
             print("  آپلود شد:", done, "از", len(files))
+    if skipped:
+        print("از قبل آپلود شده و رد شد:", skipped)
     manifest = {"version": "V360", "prefix": PREFIX, "public_base": public_base,
                 "files": len(out), "bytes": total, "objects": out}
     (root / "upload_manifest.json").write_text(

@@ -29,10 +29,13 @@ class V379_ReferenceBankFilterTest {
     }
 
     @Test
-    fun `unpublished grade has neither invented lessons nor question rows`() {
+    fun `grade twelve offers published lesson labels without inventing question rows`() {
         val state = QuestionBankUiState(referenceGrade = 12)
-        assertTrue(state.referenceSubjectOptions.isEmpty())
-        assertTrue(state.referenceTrackOptions.isEmpty())
+        assertEquals(setOf(
+            "فارسی (۳)", "انگلیسی (۳)", "سلامت و بهداشت", "دین و زندگی (۳)", "عربی، زبان قرآن (۳)",
+            "هویت اجتماعی", "ریاضی (۳)", "زیست‌شناسی (۳)", "فیزیک (۳)", "فلسفه (۲)", "ریاضی و آمار (۳)",
+            "علوم و فنون ادبی (۳)", "تاریخ (۳)", "جامعه‌شناسی (۳)", "جغرافیا (۳)"
+        ), state.referenceSubjectOptions.toSet())
         assertTrue(state.referenceRows.isEmpty())
         assertTrue(state.referenceFiltered.isEmpty())
     }

@@ -59,12 +59,9 @@ class V380_ReferenceBankMetadataTest {
     }
 
     @Test
-    fun `no selected grade or unpublished grade does not invent metadata`() {
+    fun `no selected grade does not invent metadata`() {
         assertTrue(QuestionBankUiState().referenceSubjectOptions.isEmpty())
         assertTrue(QuestionBankUiState().referenceTrackOptions.isEmpty())
-        val unpublished = QuestionBankUiState(referenceGrade = 12)
-        assertTrue(unpublished.referenceSubjectOptions.isEmpty())
-        assertTrue(unpublished.referenceTrackOptions.isEmpty())
-        assertTrue(unpublished.referenceFiltered.isEmpty())
+        assertTrue(QuestionBankUiState().referenceFiltered.isEmpty())
     }
 }

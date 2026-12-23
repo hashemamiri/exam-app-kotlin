@@ -134,6 +134,29 @@
         eligible.length === 1 && eligible[0] === 'انسانی') {
       return eligible;
     }
+    // V428: exact grade12 shared banks. Single-track grade12 rows keep their explicit track.
+    var g12All = ['ریاضی فیزیک', 'علوم تجربی', 'انسانی', 'علوم و معارف اسلامی'];
+    var g12Science = ['ریاضی فیزیک', 'علوم تجربی'];
+    var g12Humanities = ['انسانی', 'علوم و معارف اسلامی'];
+    var g12Banks = {
+      'farsi3-g12-5be1fc240ec99d99': ['فارسی (۳)', g12All],
+      'english3-g12-0f8218bce31c7b6f': ['انگلیسی (۳)', g12All],
+      'health-g12-b8c292674c44a981': ['سلامت و بهداشت', g12All],
+      'dini3-g12-788bdf95d11a680c': ['دین و زندگی (۳)', g12Science],
+      'arabic3-g12-bb5b087c9fdd0f6d': ['عربی، زبان قرآن (۳)', g12Science],
+      'identity-g12-1b501778dfbd5059': ['هویت اجتماعی', g12Science],
+      'philosophy2-g12-024c9962c67fbfa7': ['فلسفه (۲)', g12Humanities],
+      'mathstats3-g12-21ad13ddc958c8ce': ['ریاضی و آمار (۳)', g12Humanities],
+      'literary3-g12-0f39af01bbde013d': ['علوم و فنون ادبی (۳)', g12Humanities]
+    };
+    if (row.grade === 12 && !String(row.track || '').trim() &&
+        Object.prototype.hasOwnProperty.call(g12Banks, row.shared_bank)) {
+      var g12 = g12Banks[row.shared_bank];
+      if (String(row.subject || '').trim() === g12[0] && eligible.length === g12[1].length &&
+          g12[1].every(function (t) { return eligible.indexOf(t) >= 0; })) {
+        return eligible;
+      }
+    }
     // V427: Psychology is Humanities+Maaref; Ahkam2 is Maaref ONLY.
     if (row.grade === 11 && !String(row.track || '').trim() &&
         String(row.subject || '').trim() === 'روان‌شناسی' && row.shared_bank === 'psychology-shared-g11-e8e69ae013f00a12' &&
@@ -422,10 +445,12 @@
   var G11_HUMANITIES_REVISION = 'humanities-g11-v420-v1';
   var G11_HUMANITIES_ONLY_REVISION = 'humanities-only-g11-v421-v1';
   var G11_PSYCHOLOGY_AHKAM2_REVISION = 'psychology-ahkam2-g11-v427-v1';
+  var G12_REVISION = 'grade12-v428-v1';
   function shardCacheKey(path) {
     return path + '?v=' + SHARD_VERSION +
       (/^(catalog|questions)\/g10[.\-]/.test(path) ? '&m=' + G10_MATH_REVISION + '&h=' + G10_HUMANITIES_REVISION + '&c=' + G10_CHEM_REVISION + '&r=' + G10_LANGUAGE_REVISION + '&t=' + G10_TARIH_REVISION + '&g=' + G10_GEOGRAPHY_REVISION + '&n=' + G10_NEGAREH_REVISION + '&e=' + G10_ECON_REVISION + '&a=' + G10_ARABIC_REVISION : '') +
-      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION + '&v417=' + G11_ENGLISH_REVISION + '&v418=' + G11_FARSI_WRITING_REVISION + '&v419=' + G11_DINI_ARABIC_REVISION + '&v420=' + G11_HUMANITIES_REVISION + '&v421=' + G11_HUMANITIES_ONLY_REVISION + '&v427=' + G11_PSYCHOLOGY_AHKAM2_REVISION : '');
+      (/^(catalog|questions)\/g11[.\-]/.test(path) ? '&e=' + G10_ECON_REVISION + '&s=' + G11_CALCULUS_REVISION + '&j=' + G11_GEOMETRY_REVISION + '&p=' + G11_PHYSICS_REVISION + '&z=' + G11_STATISTICS_REVISION + '&b=' + G11_PHYSICS_SCIENCE_REVISION + '&u=' + G11_MATH_SCIENCE_REVISION + '&y=' + G11_BIOLOGY_SCIENCE_REVISION + '&k=' + G11_CHEMISTRY_SCIENCE_REVISION + '&v415=' + G11_ENVIRONMENT_REVISION + '&v416=' + G11_GEOLOGY_REVISION + '&v417=' + G11_ENGLISH_REVISION + '&v418=' + G11_FARSI_WRITING_REVISION + '&v419=' + G11_DINI_ARABIC_REVISION + '&v420=' + G11_HUMANITIES_REVISION + '&v421=' + G11_HUMANITIES_ONLY_REVISION + '&v427=' + G11_PSYCHOLOGY_AHKAM2_REVISION : '') +
+      (/^(catalog|questions)\/g12[.\-]/.test(path) ? '&v428=' + G12_REVISION : '');
   }
   function url(path) { return BASE + '/' + shardCacheKey(path); }
   /* V370 — کش محلی مرورگر. اگر حالت ناشناس یا مرورگر قدیمی باشد، بی‌صدا

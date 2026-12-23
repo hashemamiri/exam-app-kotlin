@@ -17,7 +17,7 @@ class V424_BankEntryFilterTest {
     private fun source(path: String) = File(root(), path).readText()
 
     @Test fun coldFiltersDoNotNeedQuestionRows() {
-        for (grade in 1..11) {
+        for (grade in 1..12) {
             val s = QuestionBankUiState(referenceGrade = grade)
             assertTrue("grade $grade subjects are ready", s.referenceSubjectOptions.isNotEmpty())
             assertTrue(s.referenceRows.isEmpty())
@@ -28,7 +28,6 @@ class V424_BankEntryFilterTest {
                 assertEquals(expected, f.referenceChapterOptions.toSet())
             }
         }
-        assertTrue(QuestionBankUiState(referenceGrade = 12).referenceSubjectOptions.isEmpty())
         assertTrue(QuestionBankUiState().referenceSubjectOptions.isEmpty())
         assertTrue(QuestionBankUiState(referenceGrade = 11).referenceChapterOptions.isEmpty())
     }
@@ -48,7 +47,7 @@ class V424_BankEntryFilterTest {
         assertTrue(s.copy(referenceTrack = "هنرستان").referenceSubjectOptions.isEmpty())
     }
     @Test fun metadataContainsNoQuestionPayload() {
-        assertEquals("39e89983cd2ae5e1bc3d8a8ed99a986d11894913a14479dc3100b5355820efac", ReferenceBankFilterFacets.SOURCE_SHA256)
+        assertEquals("357ce622302febc4bfdc16438c5845676dae9b476980c06fe8c21ceaa8d56f62", ReferenceBankFilterFacets.SOURCE_SHA256)
         assertTrue(ReferenceBankFilterFacets.rows.isNotEmpty())
         ReferenceBankFilterFacets.rows.forEach { r ->
             assertEquals(0L, r.id)

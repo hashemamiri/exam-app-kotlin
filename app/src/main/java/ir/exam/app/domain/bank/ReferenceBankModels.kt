@@ -63,11 +63,13 @@ object ReferenceBankContract {
     private const val G11_HUMANITIES_REVISION = "humanities-g11-v420-v1"
     private const val G11_HUMANITIES_ONLY_REVISION = "humanities-only-g11-v421-v1"
     private const val G11_PSYCHOLOGY_AHKAM2_REVISION = "psychology-ahkam2-g11-v427-v1"
+    private const val G12_REVISION = "grade12-v428-v1"
     fun shardUrl(path: String): String = path + "?v=" + SHARD_VERSION +
         (if (Regex("^(catalog|questions)/g10[.-]").containsMatchIn(path))
             "&m=" + G10_MATH_REVISION + "&h=" + G10_HUMANITIES_REVISION + "&c=" + G10_CHEM_REVISION + "&r=" + G10_LANGUAGE_REVISION + "&t=" + G10_TARIH_REVISION + "&g=" + G10_GEOGRAPHY_REVISION + "&n=" + G10_NEGAREH_REVISION + "&e=" + G10_ECON_REVISION + "&a=" + G10_ARABIC_REVISION else "") +
         (if (Regex("^(catalog|questions)/g11[.-]").containsMatchIn(path))
-            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION + "&v416=" + G11_GEOLOGY_REVISION + "&v417=" + G11_ENGLISH_REVISION + "&v418=" + G11_FARSI_WRITING_REVISION + "&v419=" + G11_DINI_ARABIC_REVISION + "&v420=" + G11_HUMANITIES_REVISION + "&v421=" + G11_HUMANITIES_ONLY_REVISION + "&v427=" + G11_PSYCHOLOGY_AHKAM2_REVISION else "")
+            "&e=" + G10_ECON_REVISION + "&s=" + G11_CALCULUS_REVISION + "&j=" + G11_GEOMETRY_REVISION + "&p=" + G11_PHYSICS_REVISION + "&z=" + G11_STATISTICS_REVISION + "&b=" + G11_PHYSICS_SCIENCE_REVISION + "&u=" + G11_MATH_SCIENCE_REVISION + "&y=" + G11_BIOLOGY_SCIENCE_REVISION + "&k=" + G11_CHEMISTRY_SCIENCE_REVISION + "&v415=" + G11_ENVIRONMENT_REVISION + "&v416=" + G11_GEOLOGY_REVISION + "&v417=" + G11_ENGLISH_REVISION + "&v418=" + G11_FARSI_WRITING_REVISION + "&v419=" + G11_DINI_ARABIC_REVISION + "&v420=" + G11_HUMANITIES_REVISION + "&v421=" + G11_HUMANITIES_ONLY_REVISION + "&v427=" + G11_PSYCHOLOGY_AHKAM2_REVISION else "") +
+        (if (Regex("^(catalog|questions)/g12[.-]").containsMatchIn(path)) "&v428=" + G12_REVISION else "")
 
     /** V370 — نسخهٔ قالب شارد صفحه‌ای؛ idx با نسخهٔ دیگر یعنی شارد کامل خوانده شود. */
     const val PAGED_VERSION = "v3701"
@@ -170,6 +172,23 @@ object ReferenceBankContract {
     private const val G11_PSYCHOLOGY_BANK = "psychology-shared-g11-e8e69ae013f00a12"
     private const val G11_AHKAM2_BANK = "ahkam2-maaref-g11-733bf835f86e36f1"
 
+    // V428: بانک‌های مشترک پایهٔ دوازدهم — نام دقیق بانک، درس و عضویت رشته‌ها.
+    // بانک‌های تک‌رشته‌ای دوازدهم track صریح دارند و اینجا نمی‌آیند.
+    private val G12_ALL_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی", "انسانی", "علوم و معارف اسلامی")
+    private val G12_SCIENCE_TRACKS = setOf("ریاضی فیزیک", "علوم تجربی")
+    private val G12_HUMANITIES_TRACKS = setOf("انسانی", "علوم و معارف اسلامی")
+    private val G12_SHARED_BANKS: Map<String, Pair<String, Set<String>>> = mapOf(
+        "farsi3-g12-5be1fc240ec99d99" to ("فارسی (۳)" to G12_ALL_TRACKS),
+        "english3-g12-0f8218bce31c7b6f" to ("انگلیسی (۳)" to G12_ALL_TRACKS),
+        "health-g12-b8c292674c44a981" to ("سلامت و بهداشت" to G12_ALL_TRACKS),
+        "dini3-g12-788bdf95d11a680c" to ("دین و زندگی (۳)" to G12_SCIENCE_TRACKS),
+        "arabic3-g12-bb5b087c9fdd0f6d" to ("عربی، زبان قرآن (۳)" to G12_SCIENCE_TRACKS),
+        "identity-g12-1b501778dfbd5059" to ("هویت اجتماعی" to G12_SCIENCE_TRACKS),
+        "philosophy2-g12-024c9962c67fbfa7" to ("فلسفه (۲)" to G12_HUMANITIES_TRACKS),
+        "mathstats3-g12-21ad13ddc958c8ce" to ("ریاضی و آمار (۳)" to G12_HUMANITIES_TRACKS),
+        "literary3-g12-0f39af01bbde013d" to ("علوم و فنون ادبی (۳)" to G12_HUMANITIES_TRACKS)
+    )
+
     fun rowTracks(row: ReferenceBankRow): List<String> {
         val eligible = row.eligibleTracks.map(::trackKey)
         return if (row.grade == 10 && row.subject.trim() == "فیزیک (1)" &&
@@ -221,6 +240,10 @@ object ReferenceBankContract {
         ) eligible else if (row.grade == 11 && row.track.isBlank() &&
             row.subject.trim() == "احکام (۲)" && row.sharedBank == G11_AHKAM2_BANK &&
             eligible == listOf("علوم و معارف اسلامی")
+        ) eligible else if (row.grade == 12 && row.track.isBlank() &&
+            G12_SHARED_BANKS[row.sharedBank]?.let { (subject, tracks) ->
+                subject == row.subject.trim() && eligible.size == tracks.size && eligible.toSet() == tracks
+            } == true
         ) eligible else if (row.grade == 10 && row.track.isBlank() &&
             HUMANITIES_SHARED_BANKS[row.subject.trim()]?.let { it == row.sharedBank } == true &&
             eligible.size == 2 && eligible.toSet() == HUMANITIES_SHARED_TRACKS

@@ -584,7 +584,8 @@ function mEsc(e) {
       return '<span class="mubrace' + (ov ? ' ov' : '') + '">' + (ov ? brace : '') + '<span class="mubrace-body">' + body + '</span>' + (ov ? '' : brace) + (sub ? '<span class="mubrace-sub">' + sub + '</span>' : '') + '</span>';
     }
     if (cmd === 'overset') return '<span class="moverset"><span class="moverset-t">' + this.readUnit() + '</span><span class="moverset-b">' + this.readUnit() + '</span></span>';
-    if (cmd === 'underset') return '<span class="moverset"><span class="moverset-b">' + this.readUnit() + '</span><span class="moverset-t">' + this.readUnit() + '</span></span>';
+    /* V428 — \underset{زیر}{پایه}: پایه بالا و درشت، برچسب زیر آن و ریز (پیش‌تر وارونه بود). */
+    if (cmd === 'underset') { var below = this.readUnit(), base = this.readUnit(); return '<span class="moverset"><span class="moverset-b">' + base + '</span><span class="moverset-t">' + below + '</span></span>'; }
     if (cmd === 'pmod') return '<span class="mtext"> (mod&nbsp;' + this.readUnit() + ')</span>';
     if (cmd === 'bmod' || cmd === 'mod') return '<span class="mtext">&nbsp;mod&nbsp;</span>';
     if (cmd === 'operatorname') return '<span class="mfun">' + this.readUnit() + '</span>';
