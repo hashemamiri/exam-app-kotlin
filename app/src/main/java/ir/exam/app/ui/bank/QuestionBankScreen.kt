@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import ir.exam.app.ui.math.NativeMathText
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuestionBankScreen(
+    initialSource: BankSource = BankSource.PERSONAL,
     onUseInExam: (List<BankQuestionOption>) -> Unit
 ) {
     val context = LocalContext.current
@@ -69,6 +71,17 @@ fun QuestionBankScreen(
         QuestionBankViewModel(context.applicationContext)
     }
     val state by viewModel.state.collectAsState()
+    // V430 — «سایر موارد» بانک شخصی داخل یک پنجرهٔ پاپ‌آپ فیلترشو.
+    var filtersOpen by remember { mutableStateOf(false) }
+    // V430 — منبعی که کاربر از منوی سه‌گزینه‌ای کارت «بانک سؤال» انتخاب کرده است؛ همان لحظه باز می‌شود.
+    LaunchedEffect(initialSource) {
+        when (initialSource) {
+            BankSource.REFERENCE -> viewModel.openReferenceBank(true)
+            BankSource.SCHOOL -> viewModel.openSchoolBank(true)
+            BankSource.PERSONAL -> Unit
+        }
+    }
+
     var editing by remember { mutableStateOf<BankQuestionOption?>(null) }
     var deleting by remember { mutableStateOf<BankQuestionOption?>(null) }
     var newCategory by remember { mutableStateOf(false) }
@@ -112,65 +125,15 @@ fun QuestionBankScreen(
                     onClick = { viewModel.openSchoolBank(true) },
                     modifier = Modifier.semantics { contentDescription = "بانک مدرسه" }
                 ) { Text("بانک مدرسه") }
-                // V360 — بانک مرجع، فقطخواندنی از روی فضای ابری
+                // V430 — گزینهٔ بانک مرجع و دکمهٔ فیلترِ آن از پنجرهٔ بانک شخصی حذف شدند؛ انتخاب
+                // منبع از منوی سه‌گزینهٔ کارت «بانک سؤال» انجام می‌شود. سطح دشواری و دسته‌ها هم
+                // به یک پنجرهٔ پاپ‌آپ فیلترشو منتقل شدند.
                 OutlinedButton(
-                    onClick = { viewModel.openReferenceBank(true) },
-                    modifier = Modifier.semantics { contentDescription = "بانک مرجع" }
-                ) { Text("🏛 بانک مرجع", maxLines = 1) }
-                // V360.3 — آیکن فیلتر همان پنجرهٔ مرحلهای را باز میکند
-                OutlinedButton(
-                    onClick = { viewModel.openReferenceBank(true) },
-                    modifier = Modifier.semantics { contentDescription = "فیلتر بانک مرجع" }
+                    onClick = { filtersOpen = true },
+                    modifier = Modifier.semantics { contentDescription = "فیلتر بانک شخصی" }
                 ) {
                     Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(" فیلتر مرجع", maxLines = 1)
-                }
-            }
-        }
-        // V360 — پالایش دشواری؛ چهار سطح، مثل سایت
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(
-                    selected = state.difficulty == null,
-                    onClick = { viewModel.selectDifficulty(null) },
-                    label = { Text("همهٔ سطح‌ها") }
-                )
-                BankPicker.DIFFICULTY_LABELS.forEachIndexed { level, label ->
-                    FilterChip(
-                        selected = state.difficulty == level,
-                        onClick = { viewModel.selectDifficulty(level) },
-                        label = { Text(label, maxLines = 1) }
-                    )
-                }
-            }
-        }
-        if (state.categories.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    // V358 — ترتیب بر پایهٔ مسیر کامل، تا فصل‌ها زیر درس خود دیده شوند
-                    state.categories
-                        .sortedBy { state.categoryPath(it.id) }
-                        .chunked(3).forEach { row ->
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            row.forEach { category ->
-                                FilterChip(
-                                    selected = state.categoryId == category.id,
-                                    onClick = { viewModel.selectCategory(category.id) },
-                                    label = {
-                                        Text("› ".repeat((state.categoryDepth(category.id) - 1).coerceAtLeast(0)) +
-                                            "${category.name} (${category.count})")
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    state.categoryId?.let { id ->
-                        state.categories.firstOrNull { it.id == id }?.let { category ->
-                            TextButton(onClick = { deleteCategory = category }) {
-                                Text("حذف دسته «${category.name}»")
-                            }
-                        }
-                    }
+                    Text(" فیلترها", maxLines = 1)
                 }
             }
         }
@@ -193,6 +156,88 @@ fun QuestionBankScreen(
             }
         }
     }
+    }
+
+    // V430 — «سایر موارد» بانک شخصی: سطح دشواری و دسته‌ها در یک پنجرهٔ پاپ‌آپ فیلترشو.
+    if (filtersOpen) {
+        AlertDialog(
+            onDismissRequest = { filtersOpen = false },
+            title = { Text("فیلتر بانک شخصی") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("سطح دشواری", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.difficulty == null,
+                            onClick = { viewModel.selectDifficulty(null) },
+                            label = { Text("همهٔ سطح‌ها") }
+                        )
+                        BankPicker.DIFFICULTY_LABELS.forEachIndexed { level, label ->
+                            FilterChip(
+                                selected = state.difficulty == level,
+                                onClick = { viewModel.selectDifficulty(level) },
+                                label = { Text(label, maxLines = 1) }
+                            )
+                        }
+                    }
+                    if (state.categories.isNotEmpty()) {
+                        Text("دسته‌ها", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            FilterChip(
+                                selected = state.categoryId == null,
+                                onClick = { viewModel.selectCategory(null) },
+                                label = { Text("همهٔ دسته‌ها", maxLines = 1) }
+                            )
+                            state.categories.sortedBy { state.categoryPath(it.id) }.forEach { category ->
+                                FilterChip(
+                                    selected = state.categoryId == category.id,
+                                    onClick = { viewModel.selectCategory(category.id) },
+                                    label = {
+                                        Text(
+                                            "› ".repeat((state.categoryDepth(category.id) - 1).coerceAtLeast(0)) +
+                                                "${category.name} (${category.count})",
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        state.categoryId?.let { id ->
+                            state.categories.firstOrNull { it.id == id }?.let { category ->
+                                TextButton(onClick = { filtersOpen = false; deleteCategory = category }) {
+                                    Text("حذف دسته «${category.name}»")
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { filtersOpen = false }) {
+                    Text("نمایش ${state.visibleQuestions.size} سؤال")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setQuery("")
+                        viewModel.selectDifficulty(null)
+                        viewModel.selectCategory(null)
+                    }
+                ) { Text("پاک‌کردن فیلترها") }
+            }
+        )
     }
 
     // V263 — پنجرهٔ تمام‌صفحهٔ بانک مدرسه

@@ -42,38 +42,6 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsState()
-    val latestApkPath by rememberUpdatedState(state.downloadedApkPath)
-
-    fun openInstaller(path: String) {
-        apkUpdateManager.launchInstaller(path)
-            .onSuccess { viewModel.reportInstallerOpened() }
-            .onFailure(viewModel::reportInstallError)
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        val path = latestApkPath
-        if (path != null && apkUpdateManager.canRequestPackageInstalls()) {
-            openInstaller(path)
-        } else if (path != null) {
-            viewModel.reportPermissionRequired()
-        }
-    }
-
-    val requestInstall: (String) -> Unit = { path ->
-        if (apkUpdateManager.canRequestPackageInstalls()) {
-            openInstaller(path)
-        } else {
-            viewModel.reportPermissionRequired()
-            try {
-                permissionLauncher.launch(apkUpdateManager.unknownSourcesSettingsIntent())
-            } catch (error: ActivityNotFoundException) {
-                viewModel.reportInstallError(error)
-            }
-        }
-    }
-
     // با بازشدن صفحه، بررسی خودکار انجام می‌شود تا لیست تغییرات نسخهٔ جدید
     // بدون نیاز به لمس دکمه دیده شود.
     LaunchedEffect(Unit) { viewModel.check(BuildConfig.VERSION_CODE) }
@@ -109,47 +77,25 @@ fun AboutScreen(
                     Text(if (state.checking) "در حال بررسی" else "بررسی بروزرسانی")
                 }
                 state.update?.let { remote ->
-                    if (state.downloading) {
-                        state.downloadFraction?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
-                            ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        state.progressText?.let { Text(it) }
-                    } else if (state.downloadedApkPath == null) {
-                        Button(onClick = viewModel::downloadAndInstall, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Outlined.Download, contentDescription = null)
-                            Text("دریافت نسخه ${remote.name}")
-                        }
-                    } else {
-                        Button(
-                            onClick = { state.downloadedApkPath?.let(requestInstall) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
-                            Text("نصب نسخه دریافت‌شده")
-                        }
+                    // V430 — دو گزینهٔ فروشگاه (مایکت / بازار)؛ هیچ دانلود یا نصب مستقیم APK در برنامه نیست.
+                    Text("نسخه ${remote.name} در دسترس است. برنامه را از یکی از فروشگاه‌های زیر به‌روزرسانی کنید:")
+                    Button(
+                        onClick = { viewModel.openStore(ir.exam.app.core.update.UpdateStore.MYKEY) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
+                        Text("دریافت از مایکت")
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.openStore(ir.exam.app.core.update.UpdateStore.BAZAAR) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
+                        Text("دریافت از بازار")
                     }
                 }
                 state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                state.error?.let { error ->
-                    Text(error, color = MaterialTheme.colorScheme.error)
-                    // مسیر جایگزین وقتی DownloadManager سیستم ناموفق است؛ بازکردن صریح در مرورگر.
-                    val url = state.update?.apkUrl
-                    if (url != null) {
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }.onFailure(viewModel::reportInstallError)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.Download, contentDescription = null)
-                            Text("دریافت با مرورگر")
-                        }
-                    }
-                }
+                state.error?.let { error -> Text(error, color = MaterialTheme.colorScheme.error) }
             }
         }
         // V338 — «ما را دنبال کنید»: زیر بخش بروزرسانی و بالای «تماس با ما»؛ پنجرهٔ کوچک فقط با آیکن‌های رسمی.

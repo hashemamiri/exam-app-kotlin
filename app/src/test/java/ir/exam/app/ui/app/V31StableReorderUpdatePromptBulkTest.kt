@@ -86,10 +86,10 @@ class V31StableReorderUpdatePromptBulkTest {
         assertTrue("LaunchedEffect(user.id) { updateViewModel.check(BuildConfig.VERSION_CODE) }" in appShell)
         assertTrue("var updatePromptDismissed by rememberSaveable(user.id) { mutableStateOf(false) }" in appShell)
         assertTrue("بروزرسانی جدید" in appShell)
-        assertTrue("دریافت نسخه" in appShell)
+        assertTrue("دریافت از مایکت" in appShell)
         assertTrue("بعداً" in appShell)
         // از V45.1 به بعد، دیالوگ callback را می‌گیرد تا هنگام دانلود بسته نشود.
-        assertTrue("onDownload = updateViewModel::downloadAndInstall" in appShell)
+        assertTrue("onStore = updateViewModel::openStore" in appShell)
     }
 
     // ============================================================

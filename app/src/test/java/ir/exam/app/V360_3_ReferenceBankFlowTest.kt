@@ -96,7 +96,7 @@ class V360_3_ReferenceBankFlowTest {
         val screen = src("app/src/main/java/ir/exam/app/ui/bank/QuestionBankScreen.kt")
         assertTrue("FlowRow(horizontalArrangement" in screen)
         assertTrue("maxLines = 1" in screen)
-        assertTrue("فیلتر بانک مرجع" in screen)
+        assertTrue("فیلتر بانک شخصی" in screen)
         val dialog = src("app/src/main/java/ir/exam/app/ui/bank/ReferenceBankDialog.kt")
         assertTrue("ReferenceBankHost" in dialog)
         assertTrue("addReferenceMany" in dialog)

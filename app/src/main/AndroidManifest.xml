@@ -7,7 +7,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- V108 — گفتار به متن در کارت سؤال -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> <!-- V232 -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- V132 — فهرست مرورگرهای نصب‌شده برای کارت «سایت» (Android 11+ بدون این، queryIntentActivities خالی برمی‌گرداند) -->
@@ -15,6 +14,17 @@
         <!-- V302 — اتصال به موتور متن‌به‌گفتار دستگاه (اندروید ۱۱+ بدون این اعلان TTS را نمی‌بیند) -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- V430 — فروشگاه‌ها: بازکردن صفحهٔ برنامه در مایکت و بازار (بدون مجوز نصب) -->
+        <package android:name="ir.mservices.market" />
+        <package android:name="com.farsitel.bazaar" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="myket" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="bazaar" />
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
