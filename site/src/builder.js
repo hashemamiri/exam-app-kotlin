@@ -1751,7 +1751,7 @@
     }
     async function openPersonalBank() {
       var bg = el('div', {class: 'modal-bg'});
-      var m = el('div', {class: 'modal wide b-bank-modal'}, [el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}), el('h2', {text: '👤 بانک شخصی'}), el('button', {class: 'btn light sm', text: '🏛 بانک مرجع (فیلتر و افزودن گروهی)', onclick: function () { bg.remove(); if (window.RefBank) window.RefBank.open({append: true}); else toast('بانک مرجع بارگذاری نشده است.', 'err'); }})]);
+      var m = el('div', {class: 'modal wide b-bank-modal'}, [el('button', {class: 'x', text: '✕', onclick: function () { bg.remove(); }}), el('h2', {text: '👤 بانک شخصی'})]);
       var body = el('div'); S.loading(body); m.appendChild(body); bg.appendChild(m); document.body.appendChild(bg);
       try {
         var raw = await S.rpcObj('native_bank_snapshot_v1', {});
@@ -1795,7 +1795,30 @@
             lst.appendChild(card); });
         }
         q.addEventListener('input', draw); cs.addEventListener('change', draw); gs.addEventListener('change', draw); ss.addEventListener('change', draw); ds.addEventListener('change', draw);
-        body.innerHTML = ''; body.appendChild(el('div', {class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap'}, [q, cs, ds].concat(state.primaryMode ? [gs] : []).concat([ss]))); body.appendChild(lst); draw();
+        var fBtn = el('button', {class: 'btn light sm', text: 'فیلترها', title: 'دسته، دشواری، پایه و درس', onclick: openFilters});
+        function syncFilterBtn() {
+          var n = (cs.value ? 1 : 0) + (ds.value === '' ? 0 : 1) + (ss.value ? 1 : 0) + ((state.primaryMode && gs.value) ? 1 : 0);
+          fBtn.textContent = n ? 'فیلترها (' + fa(n) + ')' : 'فیلترها';
+          fBtn.classList.toggle('on', n > 0);
+        }
+        /* V431 — پالایه‌های بانک شخصی داخل یک پنجرهٔ پاپ‌آپ (مثل صفحهٔ بانک و اپ). */
+        function openFilters() {
+          var fbg = el('div', {class: 'modal-bg'});
+          var fm = el('div', {class: 'modal', role: 'dialog', 'aria-label': 'فیلتر بانک شخصی'});
+          var body2 = el('div', {class: 'g-list'});
+          body2.appendChild(el('div', {class: 'g-item'}, [el('span', {class: 'grow', text: 'دسته'}), cs]));
+          body2.appendChild(el('div', {class: 'g-item'}, [el('span', {class: 'grow', text: 'سطح دشواری'}), ds]));
+          if (state.primaryMode) body2.appendChild(el('div', {class: 'g-item'}, [el('span', {class: 'grow', text: 'پایه'}), gs]));
+          body2.appendChild(el('div', {class: 'g-item'}, [el('span', {class: 'grow', text: 'درس'}), ss]));
+          var clear = el('button', {class: 'btn light sm', text: 'پاک‌کردن فیلترها', onclick: function () { cs.value = ''; ds.value = ''; ss.value = ''; if (gs) gs.value = ''; draw(); syncFilterBtn(); }});
+          fm.appendChild(el('button', {class: 'x', text: '✕', 'aria-label': 'بستن', onclick: function () { fbg.remove(); }}));
+          fm.appendChild(el('h2', {text: 'فیلتر بانک شخصی'}));
+          fm.appendChild(body2);
+          fm.appendChild(el('div', {class: 'row', style: 'margin-top:10px;gap:8px'}, [clear, el('span', {class: 'grow'}), el('button', {class: 'btn', text: 'بستن', onclick: function () { fbg.remove(); }})]));
+          fbg.addEventListener('click', function (e) { if (e.target === fbg) fbg.remove(); });
+          fbg.appendChild(fm); document.body.appendChild(fbg);
+        }
+        body.innerHTML = ''; body.appendChild(el('div', {class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap'}, [q, fBtn])); body.appendChild(lst); draw(); syncFilterBtn();
         var cur = state.questions[state.selected];
         body.appendChild(el('div', {class: 'row', style: 'margin-top:12px;gap:8px;flex-wrap:wrap'}, [addSel, selAll,
           el('button', {class: 'btn sm', text: '🎯 انتخاب خودکار', onclick: function () { blueprintDialog(items, cats, addItems); }}),

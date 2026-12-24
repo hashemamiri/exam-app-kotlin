@@ -39,6 +39,8 @@ jobs:
         run: node scripts/check_v411_escaped_ampersand.js
       - name: V410 Nested formula renderer regression
         run: node scripts/check_v410_nested_math.js
+      - name: V431 site bank source chooser and personal bank filter popup
+        run: python3 scripts/check_v431_site_bank.py
       - name: Build index.html with anon key
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
